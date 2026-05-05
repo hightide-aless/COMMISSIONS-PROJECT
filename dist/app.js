@@ -74,7 +74,7 @@ const getSummary = (commissions) => {
         nextDelivery: futureActive.length > 0 ? futureActive[0].dueDate : "--",
     };
 };
-const formatCurrency = (value) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(value);
+const formatCurrency = (value) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD" }).format(value);
 const createStatusPill = (status) => {
     const span = document.createElement("span");
     span.textContent = status;

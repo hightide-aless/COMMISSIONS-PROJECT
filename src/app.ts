@@ -84,7 +84,7 @@ const getSummary = (commissions: Commission[]) => {
   };
 };
 
-const formatCurrency = (value: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(value);
+const formatCurrency = (value: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD" }).format(value);
 
 const createStatusPill = (status: CommissionStatus) => {
   const span = document.createElement("span");
