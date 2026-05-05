@@ -1,4 +1,4 @@
-const STORAGE_KEY = "commissionflow_commissions";
+const STORAGE_KEY = "flujopro_commissions";
 export const loadCommissions = () => {
     const json = localStorage.getItem(STORAGE_KEY);
     if (!json)
