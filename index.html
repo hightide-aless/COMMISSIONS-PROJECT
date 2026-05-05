@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CommissionFlow TS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>CommissionFlow TS</h1>
+        <p>Centraliza el ciclo de vida de las comisiones digitales con TypeScript y LocalStorage.</p>
+      </div>
+      <button id="new-commission-btn" class="primary-btn">Nueva Comisión</button>
+    </header>
+
+    <main>
+      <section class="dashboard-card">
+        <h2>Panel de Control</h2>
+        <div class="dashboard-grid">
+          <article class="metric-card">
+            <span>Total Ingresos</span>
+            <strong id="metric-total-income">$0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Pedidos Activos</span>
+            <strong id="metric-active-orders">0</strong>
+          </article>
+          <article class="metric-card">
+            <span>Próximas Entregas</span>
+            <strong id="metric-next-delivery">--</strong>
+          </article>
+        </div>
+      </section>
+
+      <section class="section-panel">
+        <div class="section-header">
+          <div>
+            <h2>Gestión de Comisiones</h2>
+            <p>Administra pedidos, cambia estados y mantén el historial actualizado.</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Descripción</th>
+                <th>Precio</th>
+                <th>Fecha</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="commission-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="commission-modal">
+    <div class="modal-content">
+      <h2 id="modal-title">Nueva Comisión</h2>
+      <form id="commission-form">
+        <input type="hidden" id="commission-id" />
+        <label>
+          Nombre del cliente
+          <input type="text" id="client-name" required />
+        </label>
+        <label>
+          Descripción
+          <textarea id="description" rows="3" required></textarea>
+        </label>
+        <label>
+          Precio
+          <input type="number" id="price" min="0" step="0.01" required />
+        </label>
+        <label>
+          Fecha de entrega
+          <input type="date" id="due-date" required />
+        </label>
+        <div class="form-actions">
+          <button type="button" id="cancel-btn">Cancelar</button>
+          <button type="submit" class="primary-btn">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./dist/app.js"></script>
+</body>
+</html>
