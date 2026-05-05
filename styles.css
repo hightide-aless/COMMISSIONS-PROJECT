@@ -65,6 +65,20 @@ textarea {
   cursor: pointer;
 }
 
+.danger-btn {
+  border: none;
+  border-radius: 999px;
+  color: white;
+  background: var(--danger);
+  padding: 12px 20px;
+  cursor: pointer;
+}
+
+.primary-btn:hover,
+.danger-btn:hover {
+  opacity: 0.9;
+}
+
 .dashboard-card,
 .section-panel {
   background: var(--surface);
@@ -213,8 +227,8 @@ textarea {
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 16px;
+  flex-wrap: nowrap;
 }
 
 #cancel-btn {

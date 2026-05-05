@@ -63,11 +63,16 @@ const dom = {
   price: document.getElementById("price") as HTMLInputElement,
   dueDate: document.getElementById("due-date") as HTMLInputElement,
   cancelBtn: document.getElementById("cancel-btn") as HTMLButtonElement,
+  confirmModal: document.getElementById("confirm-modal") as HTMLElement,
+  confirmMessage: document.getElementById("confirm-message") as HTMLElement,
+  confirmCancelBtn: document.getElementById("confirm-cancel-btn") as HTMLButtonElement,
+  confirmDeleteBtn: document.getElementById("confirm-delete-btn") as HTMLButtonElement,
 };
 
 const state = {
   commissions: [] as Commission[],
   editingId: "",
+  commissionToDelete: "",
 };
 
 const getSummary = (commissions: Commission[]) => {
@@ -157,6 +162,24 @@ const closeModal = () => {
   dom.commissionId.value = "";
 };
 
+const showConfirmModal = (message: string, onConfirm: () => void) => {
+  dom.confirmMessage.textContent = message;
+  dom.confirmModal.classList.remove("hidden");
+  const handleConfirm = () => {
+    onConfirm();
+    hideConfirmModal();
+  };
+  const handleCancel = () => {
+    hideConfirmModal();
+  };
+  dom.confirmDeleteBtn.addEventListener("click", handleConfirm, { once: true });
+  dom.confirmCancelBtn.addEventListener("click", handleCancel, { once: true });
+};
+
+const hideConfirmModal = () => {
+  dom.confirmModal.classList.add("hidden");
+};
+
 const validateForm = (): boolean => {
   const name = dom.clientName.value.trim();
   const description = dom.description.value.trim();
@@ -215,11 +238,10 @@ const addOrUpdateCommission = () => {
 };
 
 const deleteCommission = (id: string) => {
-  if (!confirm("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.")) {
-    return;
-  }
-  state.commissions = state.commissions.filter((commission) => commission.id !== id);
-  saveState();
+  showConfirmModal("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.", () => {
+    state.commissions = state.commissions.filter((commission) => commission.id !== id);
+    saveState();
+  });
 };
 
 const nextStatus = (status: CommissionStatus): CommissionStatus => {
@@ -256,6 +278,9 @@ const initialize = () => {
   });
   dom.modal.addEventListener("click", (event) => {
     if (event.target === dom.modal) closeModal();
+  });
+  dom.confirmModal.addEventListener("click", (event) => {
+    if (event.target === dom.confirmModal) hideConfirmModal();
   });
 
   renderDashboard();

@@ -57,10 +57,15 @@ const dom = {
     price: document.getElementById("price"),
     dueDate: document.getElementById("due-date"),
     cancelBtn: document.getElementById("cancel-btn"),
+    confirmModal: document.getElementById("confirm-modal"),
+    confirmMessage: document.getElementById("confirm-message"),
+    confirmCancelBtn: document.getElementById("confirm-cancel-btn"),
+    confirmDeleteBtn: document.getElementById("confirm-delete-btn"),
 };
 const state = {
     commissions: [],
     editingId: "",
+    commissionToDelete: "",
 };
 const getSummary = (commissions) => {
     const totalIncome = commissions.reduce((sum, commission) => sum + commission.price, 0);
@@ -133,6 +138,22 @@ const closeModal = () => {
     dom.form.reset();
     dom.commissionId.value = "";
 };
+const showConfirmModal = (message, onConfirm) => {
+    dom.confirmMessage.textContent = message;
+    dom.confirmModal.classList.remove("hidden");
+    const handleConfirm = () => {
+        onConfirm();
+        hideConfirmModal();
+    };
+    const handleCancel = () => {
+        hideConfirmModal();
+    };
+    dom.confirmDeleteBtn.addEventListener("click", handleConfirm, { once: true });
+    dom.confirmCancelBtn.addEventListener("click", handleCancel, { once: true });
+};
+const hideConfirmModal = () => {
+    dom.confirmModal.classList.add("hidden");
+};
 const validateForm = () => {
     const name = dom.clientName.value.trim();
     const description = dom.description.value.trim();
@@ -182,11 +203,10 @@ const addOrUpdateCommission = () => {
     closeModal();
 };
 const deleteCommission = (id) => {
-    if (!confirm("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.")) {
-        return;
-    }
-    state.commissions = state.commissions.filter((commission) => commission.id !== id);
-    saveState();
+    showConfirmModal("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.", () => {
+        state.commissions = state.commissions.filter((commission) => commission.id !== id);
+        saveState();
+    });
 };
 const nextStatus = (status) => {
     if (status === "Pendiente")
@@ -219,6 +239,10 @@ const initialize = () => {
     dom.modal.addEventListener("click", (event) => {
         if (event.target === dom.modal)
             closeModal();
+    });
+    dom.confirmModal.addEventListener("click", (event) => {
+        if (event.target === dom.confirmModal)
+            hideConfirmModal();
     });
     renderDashboard();
     renderTable();
