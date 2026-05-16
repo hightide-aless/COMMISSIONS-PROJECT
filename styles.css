@@ -191,6 +191,27 @@ tbody tr:hover {
   display: none;
 }
 
+.hidden {
+  display: none !important;
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.login-modal .modal-content {
+  width: min(420px, 100%);
+}
+
+.helper-text {
+  color: var(--danger);
+  min-height: 1.2rem;
+  font-size: 0.95rem;
+  margin: 0;
+}
+
 .modal-content {
   width: min(600px, 100%);
   background: var(--surface);

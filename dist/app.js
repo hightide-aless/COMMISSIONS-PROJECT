@@ -1,53 +1,19 @@
-const STORAGE_KEY = "flujopro_commissions";
-const loadCommissions = () => {
-    const json = localStorage.getItem(STORAGE_KEY);
-    if (!json)
-        return [];
-    try {
-        const parsed = JSON.parse(json);
-        return parsed.map((item) => ({
-            ...item,
-            price: Number(item.price),
-            dueDate: item.dueDate,
-        }));
-    }
-    catch {
-        localStorage.removeItem(STORAGE_KEY);
-        return [];
-    }
-};
-const saveCommissions = (commissions) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(commissions));
-};
-const createCommission = (commission) => {
-    return {
-        id: crypto.randomUUID(),
-        createdAt: new Date().toISOString(),
-        ...commission,
-    };
-};
-const initialCommissions = () => [
-    createCommission({
-        clientName: "María López",
-        description: "Landing page corporativa + email marketing.",
-        price: 950,
-        dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
-        status: "Pendiente",
-    }),
-    createCommission({
-        clientName: "Agencia Nova",
-        description: "Optimización SEO y auditoría técnica.",
-        price: 650,
-        dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
-        status: "En Proceso",
-    }),
-];
+const API_BASE = "/api";
+const AUTH_API = `${API_BASE}/auth`;
+const COMMISSIONS_API = `${API_BASE}/commissions`;
 const dom = {
     metricTotalIncome: document.getElementById("metric-total-income"),
     metricActiveOrders: document.getElementById("metric-active-orders"),
     metricNextDelivery: document.getElementById("metric-next-delivery"),
     commissionTableBody: document.getElementById("commission-table-body"),
     newCommissionBtn: document.getElementById("new-commission-btn"),
+    logoutBtn: document.getElementById("logout-btn"),
+    appShell: document.getElementById("app-shell"),
+    loginModal: document.getElementById("login-modal"),
+    loginForm: document.getElementById("login-form"),
+    loginUsername: document.getElementById("login-username"),
+    loginPassword: document.getElementById("login-password"),
+    loginError: document.getElementById("login-error"),
     modal: document.getElementById("commission-modal"),
     modalTitle: document.getElementById("modal-title"),
     form: document.getElementById("commission-form"),
@@ -65,7 +31,27 @@ const dom = {
 const state = {
     commissions: [],
     editingId: "",
-    commissionToDelete: "",
+};
+const sanitizeText = (value) => {
+    const trimmed = value.trim();
+    const temp = document.createElement("div");
+    temp.textContent = trimmed;
+    return temp.textContent || "";
+};
+const fetchJson = async (input, init) => {
+    const response = await fetch(input, {
+        ...init,
+        headers: {
+            "Content-Type": "application/json",
+            ...(init?.headers || {}),
+        },
+        credentials: "same-origin",
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+        throw new Error(body?.error || response.statusText || "Request failed");
+    }
+    return body;
 };
 const getSummary = (commissions) => {
     const totalIncome = commissions.reduce((sum, commission) => sum + commission.price, 0);
@@ -96,17 +82,17 @@ const renderTable = () => {
     dom.commissionTableBody.innerHTML = "";
     state.commissions.forEach((commission) => {
         const row = document.createElement("tr");
-        row.innerHTML = `
-      <td>${commission.clientName}</td>
-      <td>${commission.description}</td>
-      <td>${formatCurrency(commission.price)}</td>
-      <td>${commission.dueDate}</td>
-      <td></td>
-      <td></td>
-    `;
-        const statusCell = row.querySelector("td:nth-child(5)");
+        const clientCell = document.createElement("td");
+        clientCell.textContent = commission.clientName;
+        const descriptionCell = document.createElement("td");
+        descriptionCell.textContent = commission.description;
+        const priceCell = document.createElement("td");
+        priceCell.textContent = formatCurrency(commission.price);
+        const dueDateCell = document.createElement("td");
+        dueDateCell.textContent = commission.dueDate;
+        const statusCell = document.createElement("td");
         statusCell.appendChild(createStatusPill(commission.status));
-        const actionsCell = row.querySelector("td:nth-child(6)");
+        const actionsCell = document.createElement("td");
         const changeBtn = document.createElement("button");
         changeBtn.className = "small-btn";
         changeBtn.textContent = commission.status === "Entregado" ? "Reabrir" : "Siguiente estado";
@@ -120,11 +106,11 @@ const renderTable = () => {
         deleteBtn.textContent = "Eliminar";
         deleteBtn.addEventListener("click", () => deleteCommission(commission.id));
         actionsCell.append(changeBtn, editBtn, deleteBtn);
+        row.append(clientCell, descriptionCell, priceCell, dueDateCell, statusCell, actionsCell);
         dom.commissionTableBody.appendChild(row);
     });
 };
-const saveState = () => {
-    saveCommissions(state.commissions);
+const renderState = () => {
     renderDashboard();
     renderTable();
 };
@@ -155,8 +141,8 @@ const hideConfirmModal = () => {
     dom.confirmModal.classList.add("hidden");
 };
 const validateForm = () => {
-    const name = dom.clientName.value.trim();
-    const description = dom.description.value.trim();
+    const name = sanitizeText(dom.clientName.value);
+    const description = sanitizeText(dom.description.value);
     const price = Number(dom.price.value);
     const dueDate = dom.dueDate.value;
     if (!name || !description || !dueDate || Number.isNaN(price) || price < 0) {
@@ -171,6 +157,57 @@ const fillForm = (commission) => {
     dom.price.value = String(commission.price);
     dom.dueDate.value = commission.dueDate;
 };
+const renderAuth = (authenticated) => {
+    dom.loginModal.classList.toggle("hidden", authenticated);
+    dom.appShell.classList.toggle("hidden", !authenticated);
+    dom.logoutBtn.classList.toggle("hidden", !authenticated);
+    dom.newCommissionBtn.disabled = !authenticated;
+};
+const loadCommissionsFromServer = async () => {
+    state.commissions = await fetchJson(COMMISSIONS_API);
+    renderState();
+};
+const checkAuthStatus = async () => {
+    const response = await fetchJson(`${AUTH_API}/status`, {
+        method: "GET",
+    });
+    renderAuth(response.authenticated);
+    if (response.authenticated) {
+        await loadCommissionsFromServer();
+    }
+};
+const handleLogin = async (event) => {
+    event.preventDefault();
+    try {
+        await fetchJson(`${AUTH_API}/login`, {
+            method: "POST",
+            body: JSON.stringify({
+                username: dom.loginUsername.value.trim(),
+                password: dom.loginPassword.value,
+            }),
+        });
+        dom.loginError.textContent = "";
+        dom.loginForm.reset();
+        renderAuth(true);
+        await loadCommissionsFromServer();
+    }
+    catch (error) {
+        dom.loginError.textContent = String(error instanceof Error ? error.message : "Error de autenticación");
+    }
+};
+const handleLogout = async () => {
+    try {
+        await fetchJson(`${AUTH_API}/logout`, { method: "POST" });
+    }
+    catch {
+        // ignore logout failure and reset client state
+    }
+    renderAuth(false);
+    dom.loginForm.reset();
+    dom.loginError.textContent = "";
+    state.commissions = [];
+    renderState();
+};
 const openEditModal = (id) => {
     const commission = state.commissions.find((item) => item.id === id);
     if (!commission)
@@ -179,58 +216,60 @@ const openEditModal = (id) => {
     fillForm(commission);
     openModal(true);
 };
-const addOrUpdateCommission = () => {
+const addOrUpdateCommission = async () => {
     if (!validateForm()) {
         alert("Completa todos los campos con valores válidos antes de guardar.");
         return;
     }
     const commissionData = {
-        clientName: dom.clientName.value.trim(),
-        description: dom.description.value.trim(),
+        clientName: sanitizeText(dom.clientName.value),
+        description: sanitizeText(dom.description.value),
         price: Number(dom.price.value),
         dueDate: dom.dueDate.value,
         status: "Pendiente",
     };
-    if (state.editingId) {
-        state.commissions = state.commissions.map((commission) => commission.id === state.editingId
-            ? { ...commission, ...commissionData, status: commission.status }
-            : commission);
+    try {
+        if (state.editingId) {
+            await fetchJson(`${COMMISSIONS_API}/${state.editingId}`, {
+                method: "PUT",
+                body: JSON.stringify(commissionData),
+            });
+        }
+        else {
+            await fetchJson(COMMISSIONS_API, {
+                method: "POST",
+                body: JSON.stringify(commissionData),
+            });
+        }
+        await loadCommissionsFromServer();
+        closeModal();
     }
-    else {
-        state.commissions = [...state.commissions, createCommission(commissionData)];
+    catch (error) {
+        alert(String(error instanceof Error ? error.message : "No se pudo guardar la comisión."));
     }
-    saveState();
-    closeModal();
 };
 const deleteCommission = (id) => {
-    showConfirmModal("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.", () => {
-        state.commissions = state.commissions.filter((commission) => commission.id !== id);
-        saveState();
+    showConfirmModal("¿Eliminar esta comisión?\nEsta acción no se puede deshacer.", async () => {
+        try {
+            await fetchJson(`${COMMISSIONS_API}/${id}`, { method: "DELETE" });
+            await loadCommissionsFromServer();
+        }
+        catch (error) {
+            alert(String(error instanceof Error ? error.message : "No se pudo eliminar la comisión."));
+        }
     });
 };
-const nextStatus = (status) => {
-    if (status === "Pendiente")
-        return "En Proceso";
-    if (status === "En Proceso")
-        return "Entregado";
-    return "Pendiente";
-};
-const updateCommissionStatus = (id) => {
-    state.commissions = state.commissions.map((commission) => commission.id === id
-        ? { ...commission, status: commission.status === "Entregado" ? "Pendiente" : nextStatus(commission.status) }
-        : commission);
-    saveState();
+const updateCommissionStatus = async (id) => {
+    try {
+        await fetchJson(`${COMMISSIONS_API}/${id}/status`, { method: "PATCH" });
+        await loadCommissionsFromServer();
+    }
+    catch (error) {
+        alert(String(error instanceof Error ? error.message : "No se pudo actualizar el estado."));
+    }
 };
 const initialize = () => {
-    const loaded = loadCommissions();
-    state.commissions = loaded.length ? loaded : initialCommissions();
-    saveCommissions(state.commissions);
-    console.log("Initializing app...");
-    console.log("New commission button:", dom.newCommissionBtn);
-    dom.newCommissionBtn.addEventListener("click", () => {
-        console.log("New commission button clicked");
-        openModal(false);
-    });
+    dom.newCommissionBtn.addEventListener("click", () => openModal(false));
     dom.cancelBtn.addEventListener("click", () => closeModal());
     dom.form.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -244,9 +283,11 @@ const initialize = () => {
         if (event.target === dom.confirmModal)
             hideConfirmModal();
     });
-    renderDashboard();
-    renderTable();
-    console.log("App initialized");
+    dom.loginForm.addEventListener("submit", handleLogin);
+    dom.logoutBtn.addEventListener("click", handleLogout);
+    checkAuthStatus().catch(() => {
+        renderAuth(false);
+    });
 };
 initialize();
 export {};

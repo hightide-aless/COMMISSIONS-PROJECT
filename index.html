@@ -7,13 +7,16 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell hidden" id="app-shell">
     <header class="topbar">
       <div>
         <h1>FlujoPro TS</h1>
         <p>Centraliza el ciclo de vida de las comisiones digitales con TypeScript y LocalStorage.</p>
       </div>
-      <button id="new-commission-btn" class="primary-btn">Nueva Comisión</button>
+      <div class="topbar-actions">
+        <button id="new-commission-btn" class="primary-btn">Nueva Comisión</button>
+        <button id="logout-btn" class="small-btn hidden">Cerrar sesión</button>
+      </div>
     </header>
 
     <main>
@@ -60,6 +63,26 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <div class="modal login-modal" id="login-modal">
+    <div class="modal-content">
+      <h2>Iniciar sesión</h2>
+      <form id="login-form">
+        <label>
+          Usuario
+          <input type="text" id="login-username" autocomplete="username" required />
+        </label>
+        <label>
+          Contraseña
+          <input type="password" id="login-password" autocomplete="current-password" required />
+        </label>
+        <p class="helper-text" id="login-error"></p>
+        <div class="form-actions">
+          <button type="submit" class="primary-btn">Entrar</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <div class="modal hidden" id="commission-modal">
