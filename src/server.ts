@@ -1,10 +1,11 @@
 import express, { Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectSqlite3 from "connect-sqlite3";
+import crypto from "crypto";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { initDatabase, getCommissions, createCommission, updateCommission, deleteCommission, cycleCommissionStatus } from "./db.js";
+import { initDatabase, getCommissions, createCommission, updateCommission, deleteCommission, cycleCommissionStatus, createUser, getUserByUsername } from "./db.js";
 import { validateCommissionInput } from "./validation.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -34,21 +35,49 @@ app.use(
   }),
 );
 
+const getSessionUserId = (req: Request): string | null => {
+  return req.session ? (req.session as any).userId ?? null : null;
+};
+
 const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-  if (req.session && (req.session as any).authenticated) {
+  if (req.session && (req.session as any).authenticated && getSessionUserId(req)) {
     return next();
   }
 
   res.status(401).json({ error: "Unauthorized" });
 };
 
-app.post("/api/auth/login", (req: Request, res: Response) => {
+app.post("/api/auth/login", async (req: Request, res: Response) => {
   const { username, password } = req.body as Record<string, unknown>;
-  if (username === adminUser && password === adminPassword) {
+  const normalizedUsername = String(username ?? "").trim();
+  const normalizedPassword = String(password ?? "");
+
+  if (!normalizedUsername || !normalizedPassword) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+
+  if (normalizedUsername === adminUser && normalizedPassword === adminPassword) {
     if (req.session) {
       (req.session as any).authenticated = true;
+      (req.session as any).userId = normalizedUsername;
     }
     return res.json({ authenticated: true });
+  }
+
+  try {
+    const user = await getUserByUsername(normalizedUsername);
+    if (user) {
+      const hash = crypto.scryptSync(normalizedPassword, user.salt, 64).toString("hex");
+      if (hash === user.passwordHash) {
+        if (req.session) {
+          (req.session as any).authenticated = true;
+          (req.session as any).userId = user.id;
+        }
+        return res.json({ authenticated: true });
+      }
+    }
+  } catch {
+    // ignore and return invalid credentials
   }
 
   return res.status(401).json({ error: "Invalid credentials" });
@@ -63,13 +92,40 @@ app.post("/api/auth/logout", requireAuth, (req: Request, res: Response) => {
   });
 });
 
+app.post("/api/auth/signup", async (req: Request, res: Response) => {
+  const { username, password } = req.body as Record<string, unknown>;
+  const normalizedUsername = String(username ?? "").trim();
+  const normalizedPassword = String(password ?? "");
+
+  if (normalizedUsername.length < 3 || normalizedUsername.length > 50 || normalizedPassword.length < 8) {
+    return res.status(400).json({ error: "Invalid username or password" });
+  }
+
+  try {
+    const existingUser = await getUserByUsername(normalizedUsername);
+    if (existingUser) {
+      return res.status(409).json({ error: "El nombre de usuario ya existe" });
+    }
+
+    const newUserId = await createUser(normalizedUsername, normalizedPassword);
+    if (req.session) {
+      (req.session as any).authenticated = true;
+      (req.session as any).userId = newUserId;
+    }
+    res.status(201).json({ authenticated: true });
+  } catch (error) {
+    res.status(500).json({ error: "Failed to create user" });
+  }
+});
+
 app.get("/api/auth/status", (req: Request, res: Response) => {
   res.json({ authenticated: Boolean(req.session && (req.session as any).authenticated) });
 });
 
-app.get("/api/commissions", requireAuth, async (_req: Request, res: Response) => {
+app.get("/api/commissions", requireAuth, async (req: Request, res: Response) => {
   try {
-    const commissions = await getCommissions();
+    const userId = getSessionUserId(req);
+    const commissions = await getCommissions(userId!);
     res.json(commissions);
   } catch (error) {
     res.status(500).json({ error: "Could not load commissions" });
@@ -84,7 +140,8 @@ app.post("/api/commissions", requireAuth, async (req: Request, res: Response) =>
   }
 
   try {
-    const created = await createCommission(commission);
+    const userId = getSessionUserId(req);
+    const created = await createCommission(commission, userId!);
     res.status(201).json(created);
   } catch (error) {
     res.status(500).json({ error: "Failed to create commission" });
@@ -100,7 +157,8 @@ app.put("/api/commissions/:id", requireAuth, async (req: Request, res: Response)
   }
 
   try {
-    const updated = await updateCommission(id, commission);
+    const userId = getSessionUserId(req);
+    const updated = await updateCommission(id, commission, userId!);
     if (!updated) {
       return res.status(404).json({ error: "Commission not found" });
     }
@@ -114,7 +172,8 @@ app.patch("/api/commissions/:id/status", requireAuth, async (req: Request, res: 
   const { id } = req.params;
 
   try {
-    const updated = await cycleCommissionStatus(id);
+    const userId = getSessionUserId(req);
+    const updated = await cycleCommissionStatus(id, userId!);
     if (!updated) {
       return res.status(404).json({ error: "Commission not found" });
     }
@@ -128,7 +187,8 @@ app.delete("/api/commissions/:id", requireAuth, async (req: Request, res: Respon
   const { id } = req.params;
 
   try {
-    const removed = await deleteCommission(id);
+    const userId = getSessionUserId(req);
+    const removed = await deleteCommission(id, userId!);
     if (!removed) {
       return res.status(404).json({ error: "Commission not found" });
     }

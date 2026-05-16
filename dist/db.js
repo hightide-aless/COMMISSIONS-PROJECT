@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import sqlite3 from "sqlite3";
 import path from "path";
 import fs from "fs";
@@ -25,58 +26,69 @@ export const initDatabase = () => new Promise((resolve, reject) => {
           price REAL NOT NULL,
           dueDate TEXT NOT NULL,
           status TEXT NOT NULL,
-          createdAt TEXT NOT NULL
+          createdAt TEXT NOT NULL,
+          userId TEXT
         )`, (error) => {
             if (error)
                 return reject(error);
-            db.get("SELECT COUNT(*) AS count FROM commissions", (countError, row) => {
-                if (countError)
-                    return reject(countError);
-                if (row.count === 0) {
-                    const sample = [
-                        {
-                            clientName: "María López",
-                            description: "Landing page corporativa + email marketing.",
-                            price: 950,
-                            dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
-                            status: "Pendiente",
-                        },
-                        {
-                            clientName: "Agencia Nova",
-                            description: "Optimización SEO y auditoría técnica.",
-                            price: 650,
-                            dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
-                            status: "En Proceso",
-                        },
-                    ];
-                    const insert = db.prepare(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)`);
-                    sample.forEach((commission) => {
-                        const id = crypto.randomUUID();
-                        const createdAt = new Date().toISOString();
-                        insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt);
-                    });
-                    insert.finalize((finalizeError) => {
-                        if (finalizeError)
-                            return reject(finalizeError);
+            db.run(`CREATE TABLE IF NOT EXISTS users (
+              id TEXT PRIMARY KEY,
+              username TEXT NOT NULL UNIQUE,
+              passwordHash TEXT NOT NULL,
+              salt TEXT NOT NULL,
+              createdAt TEXT NOT NULL
+            )`, (userError) => {
+                if (userError)
+                    return reject(userError);
+                db.get("SELECT COUNT(*) AS count FROM commissions", (countError, row) => {
+                    if (countError)
+                        return reject(countError);
+                    if (row.count === 0) {
+                        const sample = [
+                            {
+                                clientName: "María López",
+                                description: "Landing page corporativa + email marketing.",
+                                price: 950,
+                                dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
+                                status: "Pendiente",
+                            },
+                            {
+                                clientName: "Agencia Nova",
+                                description: "Optimización SEO y auditoría técnica.",
+                                price: 650,
+                                dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
+                                status: "En Proceso",
+                            },
+                        ];
+                        const insert = db.prepare(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+                        sample.forEach((commission) => {
+                            const id = crypto.randomUUID();
+                            const createdAt = new Date().toISOString();
+                            insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, null);
+                        });
+                        insert.finalize((finalizeError) => {
+                            if (finalizeError)
+                                return reject(finalizeError);
+                            resolve();
+                        });
+                    }
+                    else {
                         resolve();
-                    });
-                }
-                else {
-                    resolve();
-                }
+                    }
+                });
             });
         });
     });
 });
-export const getCommissions = () => new Promise((resolve, reject) => {
-    db.all(`SELECT * FROM commissions ORDER BY dueDate ASC`, (error, rows) => {
+export const getCommissions = (userId) => new Promise((resolve, reject) => {
+    db.all(`SELECT * FROM commissions WHERE userId = ? ORDER BY dueDate ASC`, [userId], (error, rows) => {
         if (error)
             return reject(error);
         resolve(rows.map(mapRowToCommission));
     });
 });
-export const getCommissionById = (id) => new Promise((resolve, reject) => {
-    db.get(`SELECT * FROM commissions WHERE id = ?`, [id], (error, row) => {
+export const getCommissionById = (id, userId) => new Promise((resolve, reject) => {
+    db.get(`SELECT * FROM commissions WHERE id = ? AND userId = ?`, [id, userId], (error, row) => {
         if (error)
             return reject(error);
         if (!row)
@@ -84,25 +96,25 @@ export const getCommissionById = (id) => new Promise((resolve, reject) => {
         resolve(mapRowToCommission(row));
     });
 });
-export const createCommission = async (data) => {
+export const createCommission = async (data, userId) => {
     const commission = sanitizeCommissionInput(data);
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
     return new Promise((resolve, reject) => {
-        db.run(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)`, [id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt], function (error) {
+        db.run(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, userId], function (error) {
             if (error)
                 return reject(error);
             resolve({ id, createdAt, ...commission });
         });
     });
 };
-export const updateCommission = async (id, data) => {
+export const updateCommission = async (id, data, userId) => {
     const commission = sanitizeCommissionInput(data);
-    const existing = await getCommissionById(id);
+    const existing = await getCommissionById(id, userId);
     if (!existing)
         return null;
     return new Promise((resolve, reject) => {
-        db.run(`UPDATE commissions SET clientName = ?, description = ?, price = ?, dueDate = ? WHERE id = ?`, [commission.clientName, commission.description, commission.price, commission.dueDate, id], function (error) {
+        db.run(`UPDATE commissions SET clientName = ?, description = ?, price = ?, dueDate = ? WHERE id = ? AND userId = ?`, [commission.clientName, commission.description, commission.price, commission.dueDate, id, userId], function (error) {
             if (error)
                 return reject(error);
             if (this.changes === 0)
@@ -111,25 +123,54 @@ export const updateCommission = async (id, data) => {
         });
     });
 };
-export const deleteCommission = (id) => new Promise((resolve, reject) => {
-    db.run(`DELETE FROM commissions WHERE id = ?`, [id], function (error) {
+export const deleteCommission = (id, userId) => new Promise((resolve, reject) => {
+    db.run(`DELETE FROM commissions WHERE id = ? AND userId = ?`, [id, userId], function (error) {
         if (error)
             return reject(error);
         resolve(this.changes > 0);
     });
 });
-export const cycleCommissionStatus = async (id) => {
-    const existing = await getCommissionById(id);
+export const cycleCommissionStatus = async (id, userId) => {
+    const existing = await getCommissionById(id, userId);
     if (!existing)
         return null;
     const nextStatus = existing.status === "Pendiente" ? "En Proceso" : existing.status === "En Proceso" ? "Entregado" : "Pendiente";
     return new Promise((resolve, reject) => {
-        db.run(`UPDATE commissions SET status = ? WHERE id = ?`, [nextStatus, id], function (error) {
+        db.run(`UPDATE commissions SET status = ? WHERE id = ? AND userId = ?`, [nextStatus, id, userId], function (error) {
             if (error)
                 return reject(error);
             if (this.changes === 0)
                 return resolve(null);
             resolve({ ...existing, status: nextStatus });
+        });
+    });
+};
+const mapRowToUser = (row) => ({
+    id: String(row.id),
+    username: String(row.username),
+    passwordHash: String(row.passwordHash),
+    salt: String(row.salt),
+    createdAt: String(row.createdAt),
+});
+export const getUserByUsername = (username) => new Promise((resolve, reject) => {
+    db.get(`SELECT * FROM users WHERE username = ?`, [username], (error, row) => {
+        if (error)
+            return reject(error);
+        if (!row)
+            return resolve(null);
+        resolve(mapRowToUser(row));
+    });
+});
+export const createUser = (username, password) => {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const passwordHash = crypto.scryptSync(password, salt, 64).toString("hex");
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    return new Promise((resolve, reject) => {
+        db.run(`INSERT INTO users (id, username, passwordHash, salt, createdAt) VALUES (?, ?, ?, ?, ?)`, [id, username, passwordHash, salt, createdAt], function (error) {
+            if (error)
+                return reject(error);
+            resolve(id);
         });
     });
 };

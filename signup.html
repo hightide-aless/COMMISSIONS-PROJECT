@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlujoPro TS - Crear cuenta</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell signup-page">
+    <main>
+      <section class="dashboard-card">
+        <h2>Crear cuenta</h2>
+        <p>Regístrate para acceder a FlujoPro TS y administrar tus comisiones.</p>
+
+        <form id="signup-form">
+          <label>
+            Usuario
+            <input type="text" id="signup-username" autocomplete="username" required minlength="3" maxlength="50" />
+            <small class="field-help" id="signup-username-help" aria-live="polite"></small>
+          </label>
+          <label>
+            Contraseña
+            <input type="password" id="signup-password" autocomplete="new-password" required minlength="8" />
+            <small class="field-help" id="signup-password-help" aria-live="polite"></small>
+          </label>
+          <label>
+            Confirmar contraseña
+            <input type="password" id="signup-confirm" autocomplete="new-password" required minlength="8" />
+            <small class="field-help" id="signup-confirm-help" aria-live="polite"></small>
+          </label>
+          <p class="helper-text" id="signup-error"></p>
+          <div class="form-actions">
+            <button type="button" id="back-to-login" class="small-btn">Volver al login</button>
+            <button type="submit" class="primary-btn">Crear cuenta</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./dist/signup.js"></script>
+</body>
+</html>

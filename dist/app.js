@@ -14,6 +14,7 @@ const dom = {
     loginUsername: document.getElementById("login-username"),
     loginPassword: document.getElementById("login-password"),
     loginError: document.getElementById("login-error"),
+    gotoSignupBtn: document.getElementById("goto-signup-btn"),
     clientNameHelp: document.getElementById("client-name-help"),
     descriptionHelp: document.getElementById("description-help"),
     priceHelp: document.getElementById("price-help"),
@@ -183,11 +184,11 @@ const validateForm = () => {
         ok = false;
     }
     if (!description) {
-        setFieldError(dom.description, dom.descriptionHelp, "Requerido — máximo 400 caracteres.");
+        setFieldError(dom.description, dom.descriptionHelp, "Requerido — máximo 150 caracteres.");
         ok = false;
     }
-    else if (description.length > 400) {
-        setFieldError(dom.description, dom.descriptionHelp, "Muy largo — máximo 400 caracteres.");
+    else if (description.length > 150) {
+        setFieldError(dom.description, dom.descriptionHelp, "Muy largo — máximo 150 caracteres.");
         ok = false;
     }
     if (Number.isNaN(price) || price < 0) {
@@ -197,6 +198,16 @@ const validateForm = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(new Date(dueDate).getTime())) {
         setFieldError(dom.dueDate, dom.dueDateHelp, "Introduce una fecha válida (AAAA-MM-DD).");
         ok = false;
+    }
+    else {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const due = new Date(dueDate);
+        due.setHours(0, 0, 0, 0);
+        if (due <= today) {
+            setFieldError(dom.dueDate, dom.dueDateHelp, "La fecha debe ser posterior a hoy.");
+            ok = false;
+        }
     }
     updateDescriptionHelp();
     return ok;
@@ -341,6 +352,9 @@ const initialize = () => {
             hideConfirmModal();
     });
     dom.loginForm.addEventListener("submit", handleLogin);
+    dom.gotoSignupBtn.addEventListener("click", () => {
+        window.location.href = "signup.html";
+    });
     dom.logoutBtn.addEventListener("click", handleLogout);
     // live helpers and input-clearing for validation
     dom.description.addEventListener("input", updateDescriptionHelp);

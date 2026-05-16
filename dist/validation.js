@@ -24,11 +24,25 @@ export const sanitizeCommissionInput = (input) => {
         status: VALID_STATUSES.includes(status) ? status : "Pendiente",
     };
 };
+const isFutureDueDate = (dueDate) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+        return false;
+    }
+    const parsedDate = new Date(dueDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+        return false;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(parsedDate);
+    due.setHours(0, 0, 0, 0);
+    return due > today;
+};
 export const validateCommissionInput = (commission) => {
     const goodName = commission.clientName.length > 0 && commission.clientName.length <= 50;
     const goodDescription = commission.description.length > 0 && commission.description.length <= 800;
     const goodPrice = !Number.isNaN(commission.price) && commission.price >= 0;
-    const goodDate = /^\d{4}-\d{2}-\d{2}$/.test(commission.dueDate) && !Number.isNaN(new Date(commission.dueDate).getTime());
+    const goodDate = isFutureDueDate(commission.dueDate);
     const goodStatus = VALID_STATUSES.includes(commission.status);
     return goodName && goodDescription && goodPrice && goodDate && goodStatus;
 };

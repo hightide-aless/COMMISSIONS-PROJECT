@@ -17,6 +17,7 @@ const dom = {
   loginUsername: document.getElementById("login-username") as HTMLInputElement,
   loginPassword: document.getElementById("login-password") as HTMLInputElement,
   loginError: document.getElementById("login-error") as HTMLElement,
+  gotoSignupBtn: document.getElementById("goto-signup-btn") as HTMLButtonElement,
   clientNameHelp: document.getElementById("client-name-help") as HTMLElement,
   descriptionHelp: document.getElementById("description-help") as HTMLElement,
   priceHelp: document.getElementById("price-help") as HTMLElement,
@@ -233,6 +234,16 @@ const validateForm = (): boolean => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(new Date(dueDate).getTime())) {
     setFieldError(dom.dueDate, dom.dueDateHelp, "Introduce una fecha válida (AAAA-MM-DD).");
     ok = false;
+  } else {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(dueDate);
+    due.setHours(0, 0, 0, 0);
+
+    if (due <= today) {
+      setFieldError(dom.dueDate, dom.dueDateHelp, "La fecha debe ser posterior a hoy.");
+      ok = false;
+    }
   }
 
   updateDescriptionHelp();
@@ -391,6 +402,9 @@ const initialize = () => {
     if (event.target === dom.confirmModal) hideConfirmModal();
   });
   dom.loginForm.addEventListener("submit", handleLogin);
+  dom.gotoSignupBtn.addEventListener("click", () => {
+    window.location.href = "signup.html";
+  });
   dom.logoutBtn.addEventListener("click", handleLogout);
 
   // live helpers and input-clearing for validation
