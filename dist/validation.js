@@ -25,7 +25,7 @@ export const sanitizeCommissionInput = (input) => {
     };
 };
 export const validateCommissionInput = (commission) => {
-    const goodName = commission.clientName.length > 0 && commission.clientName.length <= 120;
+    const goodName = commission.clientName.length > 0 && commission.clientName.length <= 50;
     const goodDescription = commission.description.length > 0 && commission.description.length <= 800;
     const goodPrice = !Number.isNaN(commission.price) && commission.price >= 0;
     const goodDate = /^\d{4}-\d{2}-\d{2}$/.test(commission.dueDate) && !Number.isNaN(new Date(commission.dueDate).getTime());

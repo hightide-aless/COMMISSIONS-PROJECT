@@ -114,13 +114,18 @@ textarea {
 }
 
 .table-wrapper {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 520px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
 }
 
 table {
   width: 100%;
   border-spacing: 0;
   min-width: 780px;
+  table-layout: fixed;
 }
 
 th,
@@ -128,6 +133,41 @@ td {
   text-align: left;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+th:nth-child(1), td:nth-child(1) {
+  width: 15%;
+}
+
+th:nth-child(2), td:nth-child(2) {
+  width: 36%;
+}
+
+th:nth-child(3), td:nth-child(3) {
+  width: 12%;
+}
+
+th:nth-child(4), td:nth-child(4) {
+  width: 13%;
+}
+
+th:nth-child(5), td:nth-child(5) {
+  width: 9%;
+}
+
+th:nth-child(6), td:nth-child(6) {
+  width: 15%;
+}
+
+td {
+  white-space: normal;
+  word-break: break-word;
 }
 
 th {
@@ -243,6 +283,30 @@ textarea {
   background: var(--surface-alt);
   color: var(--text);
   padding: 12px 14px;
+}
+
+input.invalid,
+textarea.invalid {
+  outline: 2px solid var(--danger);
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.08);
+}
+
+.field-help {
+  color: var(--danger);
+  font-size: 0.92rem;
+  min-height: 1.2rem;
+  margin-top: 6px;
+  display: block;
+}
+
+/* Keep description wrap inside its box and prevent layout shifts */
+#description {
+  resize: vertical;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .form-actions {

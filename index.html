@@ -11,7 +11,7 @@
     <header class="topbar">
       <div>
         <h1>FlujoPro TS</h1>
-        <p>Centraliza el ciclo de vida de las comisiones digitales con TypeScript y LocalStorage.</p>
+        <p>Centraliza el ciclo de vida de las comisiones digitales con TypeScript.</p>
       </div>
       <div class="topbar-actions">
         <button id="new-commission-btn" class="primary-btn">Nueva Comisión</button>
@@ -92,19 +92,23 @@
         <input type="hidden" id="commission-id" />
         <label>
           Nombre del cliente
-          <input type="text" id="client-name" required />
+          <input type="text" id="client-name" required maxlength="50" />
+          <small class="field-help" id="client-name-help" aria-live="polite"></small>
         </label>
         <label>
           Descripción
-          <textarea id="description" rows="3" required></textarea>
+          <textarea id="description" rows="4" required maxlength="150"></textarea>
+          <small class="field-help" id="description-help" aria-live="polite"></small>
         </label>
         <label>
           Precio
           <input type="number" id="price" min="0" step="0.01" required />
+          <small class="field-help" id="price-help" aria-live="polite"></small>
         </label>
         <label>
           Fecha de entrega
           <input type="date" id="due-date" required />
+          <small class="field-help" id="due-date-help" aria-live="polite"></small>
         </label>
         <div class="form-actions">
           <button type="button" id="cancel-btn">Cancelar</button>

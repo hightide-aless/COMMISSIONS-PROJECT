@@ -14,6 +14,10 @@ const dom = {
     loginUsername: document.getElementById("login-username"),
     loginPassword: document.getElementById("login-password"),
     loginError: document.getElementById("login-error"),
+    clientNameHelp: document.getElementById("client-name-help"),
+    descriptionHelp: document.getElementById("description-help"),
+    priceHelp: document.getElementById("price-help"),
+    dueDateHelp: document.getElementById("due-date-help"),
     modal: document.getElementById("commission-modal"),
     modalTitle: document.getElementById("modal-title"),
     form: document.getElementById("commission-form"),
@@ -140,15 +144,62 @@ const showConfirmModal = (message, onConfirm) => {
 const hideConfirmModal = () => {
     dom.confirmModal.classList.add("hidden");
 };
+const setFieldError = (el, helpEl, message) => {
+    el.classList.add("invalid");
+    helpEl.textContent = message;
+};
+const clearFieldError = (el, helpEl) => {
+    el.classList.remove("invalid");
+    helpEl.textContent = "";
+};
+const updateDescriptionHelp = () => {
+    const max = 400;
+    const current = dom.description.value.length;
+    dom.descriptionHelp.textContent = `${current}/${max}`;
+    if (current > max) {
+        dom.description.classList.add("invalid");
+    }
+    else {
+        dom.description.classList.remove("invalid");
+    }
+};
 const validateForm = () => {
+    let ok = true;
+    // clear previous
+    clearFieldError(dom.clientName, dom.clientNameHelp);
+    clearFieldError(dom.description, dom.descriptionHelp);
+    clearFieldError(dom.price, dom.priceHelp);
+    clearFieldError(dom.dueDate, dom.dueDateHelp);
     const name = sanitizeText(dom.clientName.value);
     const description = sanitizeText(dom.description.value);
     const price = Number(dom.price.value);
     const dueDate = dom.dueDate.value;
-    if (!name || !description || !dueDate || Number.isNaN(price) || price < 0) {
-        return false;
+    if (!name) {
+        setFieldError(dom.clientName, dom.clientNameHelp, "Requerido — máximo 50 caracteres.");
+        ok = false;
     }
-    return true;
+    else if (name.length > 50) {
+        setFieldError(dom.clientName, dom.clientNameHelp, "Muy largo — máximo 50 caracteres.");
+        ok = false;
+    }
+    if (!description) {
+        setFieldError(dom.description, dom.descriptionHelp, "Requerido — máximo 400 caracteres.");
+        ok = false;
+    }
+    else if (description.length > 400) {
+        setFieldError(dom.description, dom.descriptionHelp, "Muy largo — máximo 400 caracteres.");
+        ok = false;
+    }
+    if (Number.isNaN(price) || price < 0) {
+        setFieldError(dom.price, dom.priceHelp, "Introduce un precio válido (>= 0).");
+        ok = false;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || Number.isNaN(new Date(dueDate).getTime())) {
+        setFieldError(dom.dueDate, dom.dueDateHelp, "Introduce una fecha válida (AAAA-MM-DD).");
+        ok = false;
+    }
+    updateDescriptionHelp();
+    return ok;
 };
 const fillForm = (commission) => {
     dom.commissionId.value = commission.id;
@@ -269,15 +320,21 @@ const updateCommissionStatus = async (id) => {
     }
 };
 const initialize = () => {
+    let overlayPointerDown = false;
     dom.newCommissionBtn.addEventListener("click", () => openModal(false));
     dom.cancelBtn.addEventListener("click", () => closeModal());
     dom.form.addEventListener("submit", (event) => {
         event.preventDefault();
         addOrUpdateCommission();
     });
+    dom.modal.addEventListener("pointerdown", (event) => {
+        overlayPointerDown = event.target === dom.modal;
+    });
     dom.modal.addEventListener("click", (event) => {
-        if (event.target === dom.modal)
+        if (overlayPointerDown && event.target === dom.modal) {
             closeModal();
+        }
+        overlayPointerDown = false;
     });
     dom.confirmModal.addEventListener("click", (event) => {
         if (event.target === dom.confirmModal)
@@ -285,6 +342,11 @@ const initialize = () => {
     });
     dom.loginForm.addEventListener("submit", handleLogin);
     dom.logoutBtn.addEventListener("click", handleLogout);
+    // live helpers and input-clearing for validation
+    dom.description.addEventListener("input", updateDescriptionHelp);
+    dom.clientName.addEventListener("input", () => clearFieldError(dom.clientName, dom.clientNameHelp));
+    dom.price.addEventListener("input", () => clearFieldError(dom.price, dom.priceHelp));
+    dom.dueDate.addEventListener("input", () => clearFieldError(dom.dueDate, dom.dueDateHelp));
     checkAuthStatus().catch(() => {
         renderAuth(false);
     });
