@@ -40,40 +40,57 @@ export const initDatabase = () => new Promise((resolve, reject) => {
             )`, (userError) => {
                 if (userError)
                     return reject(userError);
-                db.get("SELECT COUNT(*) AS count FROM commissions", (countError, row) => {
-                    if (countError)
-                        return reject(countError);
-                    if (row.count === 0) {
-                        const sample = [
-                            {
-                                clientName: "María López",
-                                description: "Landing page corporativa + email marketing.",
-                                price: 950,
-                                dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
-                                status: "Pendiente",
-                            },
-                            {
-                                clientName: "Agencia Nova",
-                                description: "Optimización SEO y auditoría técnica.",
-                                price: 650,
-                                dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
-                                status: "En Proceso",
-                            },
-                        ];
-                        const insert = db.prepare(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
-                        sample.forEach((commission) => {
-                            const id = crypto.randomUUID();
-                            const createdAt = new Date().toISOString();
-                            insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, null);
-                        });
-                        insert.finalize((finalizeError) => {
-                            if (finalizeError)
-                                return reject(finalizeError);
+                const continueWithCount = () => {
+                    db.get("SELECT COUNT(*) AS count FROM commissions", (countError, row) => {
+                        if (countError)
+                            return reject(countError);
+                        if (row.count === 0) {
+                            const sample = [
+                                {
+                                    clientName: "María López",
+                                    description: "Landing page corporativa + email marketing.",
+                                    price: 950,
+                                    dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
+                                    status: "Pendiente",
+                                },
+                                {
+                                    clientName: "Agencia Nova",
+                                    description: "Optimización SEO y auditoría técnica.",
+                                    price: 650,
+                                    dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
+                                    status: "En Proceso",
+                                },
+                            ];
+                            const insert = db.prepare(`INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+                            sample.forEach((commission) => {
+                                const id = crypto.randomUUID();
+                                const createdAt = new Date().toISOString();
+                                insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, null);
+                            });
+                            insert.finalize((finalizeError) => {
+                                if (finalizeError)
+                                    return reject(finalizeError);
+                                resolve();
+                            });
+                        }
+                        else {
                             resolve();
+                        }
+                    });
+                };
+                db.all(`PRAGMA table_info(commissions)`, (pragmaError, rows) => {
+                    if (pragmaError)
+                        return reject(pragmaError);
+                    const hasUserId = rows.some((row) => row.name === "userId");
+                    if (!hasUserId) {
+                        db.run(`ALTER TABLE commissions ADD COLUMN userId TEXT`, (alterError) => {
+                            if (alterError)
+                                return reject(alterError);
+                            continueWithCount();
                         });
                     }
                     else {
-                        resolve();
+                        continueWithCount();
                     }
                 });
             });

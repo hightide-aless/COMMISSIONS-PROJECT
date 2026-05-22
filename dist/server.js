@@ -114,7 +114,13 @@ app.get("/api/commissions", requireAuth, async (req, res) => {
     }
 });
 app.post("/api/commissions", requireAuth, async (req, res) => {
-    const commission = req.body;
+    const commission = {
+        clientName: String(req.body.clientName ?? ""),
+        description: String(req.body.description ?? ""),
+        price: Number(req.body.price),
+        dueDate: String(req.body.dueDate ?? ""),
+        status: String(req.body.status ?? "Pendiente"),
+    };
     if (!validateCommissionInput(commission)) {
         return res.status(400).json({ error: "Invalid commission data" });
     }

@@ -7,6 +7,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import { initDatabase, getCommissions, createCommission, updateCommission, deleteCommission, cycleCommissionStatus, createUser, getUserByUsername } from "./db.js";
 import { validateCommissionInput } from "./validation.js";
+import type { CommissionStatus } from "./types.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -133,7 +134,13 @@ app.get("/api/commissions", requireAuth, async (req: Request, res: Response) => 
 });
 
 app.post("/api/commissions", requireAuth, async (req: Request, res: Response) => {
-  const commission = req.body;
+  const commission = {
+    clientName: String((req.body as any).clientName ?? ""),
+    description: String((req.body as any).description ?? ""),
+    price: Number((req.body as any).price),
+    dueDate: String((req.body as any).dueDate ?? ""),
+    status: (String((req.body as any).status ?? "Pendiente") as CommissionStatus),
+  };
 
   if (!validateCommissionInput(commission)) {
     return res.status(400).json({ error: "Invalid commission data" });
