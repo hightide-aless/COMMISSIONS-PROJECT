@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^cd \"d:\\\\Manuel\\\\Escritorio\\\\COMMISSIONS PROJECT\"; node -e \"const ts=require\\('\\./node_modules/typescript'\\); const opt = ts\\.optionDeclarations\\.find\\(function\\(o\\)\\{ return o\\.name === 'ignoreDeprecations'; \\}\\); console\\.log\\(JSON\\.stringify\\(\\{name: opt\\.name, type: opt\\.type, description: opt\\.description\\}, null, 2\\)\\);\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}
