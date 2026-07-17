@@ -1,0 +1,45 @@
+﻿{
+  "@types/express": {
+    "current": "4.17.25",
+    "wanted": "4.17.25",
+    "latest": "5.0.6",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\@types\\express"
+  },
+  "@types/node": {
+    "current": "20.19.41",
+    "wanted": "20.19.43",
+    "latest": "26.1.1",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\@types\\node"
+  },
+  "connect-sqlite3": {
+    "current": "0.9.16",
+    "wanted": "0.9.17",
+    "latest": "0.9.17",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\connect-sqlite3"
+  },
+  "express": {
+    "current": "4.22.2",
+    "wanted": "4.22.2",
+    "latest": "5.2.1",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\express"
+  },
+  "sqlite3": {
+    "current": "5.1.7",
+    "wanted": "5.1.7",
+    "latest": "6.0.1",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\sqlite3"
+  },
+  "typescript": {
+    "current": "5.9.3",
+    "wanted": "5.9.3",
+    "latest": "7.0.2",
+    "dependent": "COMMISSIONS PROJECT",
+    "location": "D:\\Manuel\\Escritorio\\COMMISSIONS PROJECT\\node_modules\\typescript"
+  }
+}
+

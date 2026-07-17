@@ -1,4 +1,3 @@
-"use strict";
 const dom = {
     username: document.getElementById("signup-username"),
     password: document.getElementById("signup-password"),
@@ -89,3 +88,4 @@ const initialize = () => {
     });
 };
 initialize();
+export {};

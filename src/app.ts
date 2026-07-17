@@ -1,4 +1,4 @@
-import type { Commission, CommissionStatus } from "./types";
+import type { Commission, CommissionStatus } from "./types.js";
 
 const API_BASE = "/api";
 const AUTH_API = `${API_BASE}/auth`;

@@ -16,6 +16,54 @@ export const sanitizeServerText = (value: string): string => {
   return trimmed.replace(/<[^>]*>/g, "");
 };
 
+const COMMON_WEAK_PASSWORDS = new Set([
+  "123456",
+  "password",
+  "12345678",
+  "qwerty",
+  "abc123",
+  "111111",
+  "123456789",
+  "12345",
+  "password1",
+  "1234567",
+  "dragon",
+  "letmein",
+  "monkey",
+  "iloveyou",
+  "admin",
+  "welcome",
+  "master",
+  "hello",
+  "freedom",
+  "whatever",
+  "qazwsx",
+  "trustno1",
+  "password123",
+  "password123!",
+]);
+
+export const validatePassword = (password: string): boolean => {
+  const normalized = String(password ?? "").trim();
+  if (normalized.length < 12) {
+    return false;
+  }
+
+  if (COMMON_WEAK_PASSWORDS.has(normalized.toLowerCase())) {
+    return false;
+  }
+
+  if (/^(.)\1{3,}$/.test(normalized)) {
+    return false;
+  }
+
+  if (/1234|abcd|qwerty|password/i.test(normalized)) {
+    return false;
+  }
+
+  return true;
+};
+
 export const sanitizeCommissionInput = (input: unknown): CommissionInput => {
   const payload = input as Record<string, unknown>;
   const clientName = sanitizeServerText(String(payload.clientName ?? ""));
