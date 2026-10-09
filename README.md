@@ -65,11 +65,15 @@ connection labeled **proposed**:
 - **Durable state:** app tasks → Amazon RDS for PostgreSQL for application data
   and a shared Redis-compatible service for sessions. Mark both as requiring
   application changes and data migration from SQLite/file sessions.
+- **Health and static content:** show the ALB targeting a proposed `/readyz`
+  endpoint. The app can continue serving the small static UI behind the ALB;
+  CloudFront is an optional later optimization, not a required first step.
 - **Secrets and images:** task execution role → Secrets Manager for runtime
   secrets; CI/build pipeline → ECR → ECS for container images.
-- **Operations and audit:** container stdout → CloudWatch Logs. If the design
-  requires tamper-resistant audit retention, show an explicitly separate audit
-  export to an S3 bucket with Object Lock; do not imply CloudWatch alone is
+- **Operations and audit:** container stdout → CloudWatch Logs. Draw the
+  business-audit pipeline separately: PostgreSQL transactional outbox →
+  publisher/worker → delivery stream → S3 with Object Lock. Do not imply that
+  SQLite audit rows automatically reach stdout or that CloudWatch alone is
   immutable.
 - **Boundaries:** draw the VPC, public/private subnets, and relevant trust
   boundaries. Label important flows (for example HTTPS to the ALB and app
@@ -105,6 +109,96 @@ disposable local container storage and clearly communicate that commissions,
 accounts, and sessions may reset when the task is replaced. The app is not
 strictly stateless: SQLite and file sessions retain state for the lifetime of
 the task. Do not use disposable storage for real customer records.
+
+### Well-Architected design questions
+
+These are proposed decisions for a future AWS implementation, not features
+already present in the app.
+
+#### Database schema and migrations
+
+The current `initDatabase()` creates SQLite tables at startup and contains a
+small custom `ALTER TABLE` check for the `userId` column. `BEGIN IMMEDIATE` is
+used by a write transaction helper; it is not a versioned schema migration
+system. The application currently has no PostgreSQL adapter.
+
+For PostgreSQL, use versioned, reviewed migrations (for example, a focused
+migration tool such as `node-pg-migrate`) and run them as a one-off deployment
+step before rolling out new app tasks. Do not have every Fargate task mutate the
+schema on boot: concurrent task starts, partial deployment, and application
+database permissions make that harder to control. Keep application startup
+limited to checking database connectivity and expected schema compatibility.
+Translate SQLite types, SQL placeholders, constraints, and transaction behavior
+deliberately, then migrate and verify existing data.
+
+#### Redis sessions and connection failures
+
+The current app uses `express-session` with `session-file-store`; it does not
+use Redis. A production shared session store would require an adapter such as
+`connect-redis` plus a supported Redis client. Configure bounded connection
+timeouts and client-managed reconnection. Do not silently fall back to
+per-process memory sessions: that would make sessions inconsistent across
+tasks and disappear on task replacement.
+
+If Redis is temporarily unavailable, keep the Node process alive, return a
+controlled service-unavailable response for requests that need session
+authentication, and mark the task unready while a required session dependency
+is unavailable. Alert on connection failures and recovery. Choose and test
+timeouts and retry limits so clients cannot hang indefinitely or overwhelm a
+recovering Redis service.
+
+#### Liveness, readiness, and ALB target health
+
+The current `/healthz` responds with `200 {"status":"ok"}` and checks only that
+the HTTP process can answer; it does not query SQLite or check sessions. It is
+used for the local container health check. In the proposed AWS design, retain a
+lightweight liveness check and add `/readyz` for readiness. Readiness should
+check required dependencies (PostgreSQL and Redis) with strict timeouts and
+return non-success when the task cannot serve authenticated application
+traffic. Configure the ALB target group to check `/readyz`, and confirm that
+the task security group only accepts traffic from the ALB. This target-group
+configuration is not currently in the repository.
+
+#### Static frontend delivery
+
+Today Express serves the static frontend files from the same container as the
+API. Keep that same-origin arrangement behind the ALB for an initial deployment;
+it avoids adding a separate delivery path for a small portfolio app. Consider
+CloudFront with a dedicated static origin only if traffic, geographic latency,
+or caching needs justify it. If added, define cache rules for versioned static
+assets separately from HTML and API responses, and prevent clients from
+bypassing CloudFront to reach a restricted origin.
+
+#### Session-secret rotation
+
+The current app reads one `SESSION_SECRET` string at process startup. Changing
+it and restarting tasks invalidates existing signed session cookies; stored
+session records alone do not keep those cookies valid. For planned rotation,
+support an overlap window using `express-session`'s secret-array behavior: put
+the new secret first for signing and retain the previous secret temporarily for
+validation. Roll out tasks with the overlap configuration, then remove the old
+secret after the chosen transition window and verify session expiry behavior.
+This dual-secret rotation flow is not implemented. Secret injection from
+Secrets Manager also requires a task deployment to update the process
+environment; it is not a live update to running tasks.
+
+#### Operational logs and durable audit events
+
+The logger writes structured JSON to stdout, which ECS can send to CloudWatch
+Logs. Separately, selected application audit events are currently written to
+SQLite by `createAuditLog()`; the code does not currently emit those audit rows
+through the stdout logger. Do not diagram them as one pipeline.
+
+For production, keep operational logs flowing to CloudWatch Logs. For business
+audit events that must survive independently of the application database,
+write the event to a PostgreSQL transactional outbox in the same transaction as
+the business change. A retryable publisher can deliver outbox events to a
+delivery stream and then to an S3 bucket with Object Lock configured. Monitor
+delivery lag/failures and provide replay/reconciliation. Avoid making a direct
+S3 SDK call in the request path the only audit record: it can fail separately
+from the database transaction. Validate the selected delivery service and
+bucket retention configuration together; Object Lock must be explicitly
+configured and tested. This pipeline is proposed and is not implemented.
 
 ### 1. Data durability and session storage
 
