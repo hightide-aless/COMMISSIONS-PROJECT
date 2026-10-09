@@ -4,3 +4,18 @@ node_modules
 .env
 .env.*
 !.env.example
+
+# Local runtime data and generated build output
+/data/
+/dist/
+
+# Local audit and tool output
+/audit*.json
+/audit*.err
+/outdated*.json
+/outdated*.err
+/tsc-help.txt
+
+# Local test and editor files
+/stress_test.py
+/.vscode/settings.json
