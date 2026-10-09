@@ -209,7 +209,7 @@ Requirements: Docker Engine/Desktop with the Compose plugin.
 
 1. Copy `.env.example` to `.env`.
 2. Replace the example administrator password and session secret with unique,
-   strong values. Do not commit `.env`.
+   strong values.
 3. Start the application:
 
    ```sh
