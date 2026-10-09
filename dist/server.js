@@ -26,11 +26,16 @@ if (isProduction && !process.env.ADMIN_PASSWORD) {
 if (isProduction && !process.env.SESSION_SECRET) {
     throw new Error("SESSION_SECRET must be configured in production");
 }
-app.enable("trust proxy");
+const trustProxySetting = process.env.TRUST_PROXY ?? "loopback";
+const trustProxy = /^\d+$/.test(trustProxySetting) ? Number(trustProxySetting) : trustProxySetting;
+if (typeof trustProxy === "number" && !Number.isSafeInteger(trustProxy)) {
+    throw new Error("TRUST_PROXY must be a safe non-negative hop count or a trusted proxy address/subnet");
+}
+app.set("trust proxy", trustProxy);
 app.disable("x-powered-by");
 app.use(express.json({ limit: "10kb", strict: true }));
 app.use((req, res, next) => {
-    if (isProduction && req.headers["x-forwarded-proto"] !== "https" && req.protocol !== "https") {
+    if (isProduction && req.path !== "/healthz" && !req.secure) {
         const host = String(req.headers.host ?? "").replace(/[\r\n]/g, "");
         const url = String(req.originalUrl ?? "").replace(/[\r\n]/g, "");
         return res.redirect(301, `https://${host}${url}`);
@@ -57,6 +62,9 @@ app.use((req, res, next) => {
     }
     res.setHeader("Content-Security-Policy", `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self';`);
     next();
+});
+app.get("/healthz", (_req, res) => {
+    res.status(200).json({ status: "ok" });
 });
 app.use(session({
     secret: sessionSecret,

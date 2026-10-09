@@ -1,0 +1,14 @@
+.git
+.github
+.netlify
+.venv
+node_modules
+dist
+data
+.env
+.env.*
+audit*.json
+audit*.err
+outdated*.json
+outdated*.err
+stress_test.py

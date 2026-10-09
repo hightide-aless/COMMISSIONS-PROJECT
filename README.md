@@ -1,0 +1,206 @@
+# Security Audit, Hardening, and DevSecOps Remediation of a TypeScript Financial Ledger App
+
+> Portfolio demonstration: a TypeScript/Express commission ledger hardened for containerized deployment. This project is not a payment processor, has not been independently penetration-tested, and does not claim regulatory compliance.
+
+## 🌐 Cloud Native Readiness Status: Containerized Demo; AWS Production Controls Pending
+
+[![Docker](https://img.shields.io/badge/Docker-containerized-2496ED?logo=docker&logoColor=white)](Dockerfile)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](package.json)
+[![AWS](https://img.shields.io/badge/AWS-deployment%20target%20(not%20provisioned)-232F3E?logo=amazonaws&logoColor=white)](#aws-production-hardening-roadmap)
+[![Architecture](https://img.shields.io/badge/Architecture-single--instance%20Node.js%20%2B%20SQLite-4B5563)](#architecture-and-limitations)
+
+The application serves a small commission-tracking interface and API from one
+Node.js process. SQLite stores commissions and users in `data/flujopro.db`;
+file-backed sessions are stored in `data/sessions/`. The focus of this
+portfolio project is practical application hardening and container readiness,
+not a claim that an AWS environment or a certified compliance program has
+already been delivered.
+
+## Vulnerability Remediation & Cloud Hardening Report
+
+| Area | Before / risk identified | After / current state | Status and remaining boundary |
+|---|---|---|---|
+| Container build and runtime | Local dependencies and generated files could enter the image; the app needed an explicit container run model. | Multi-stage Docker build, lockfile-based dependency installation, production dependency pruning, non-root `node` runtime, health check, and `.dockerignore`. | **Implemented.** Build and runtime verified locally; the image is not itself an AWS deployment. |
+| Persistent data | SQLite and file sessions live on disk and are lost if their storage is discarded. | Compose mounts a named volume at `/app/data`; both stores use that directory. | **Implemented for local Compose.** This is not a guarantee of persistence or backup when an AWS task or host is replaced. |
+| Proxy and HTTPS handling | Trusting arbitrary forwarded headers could let a direct client claim a request was HTTPS. | Express trusts only the configured `TRUST_PROXY` setting (defaults to `loopback`); production HTTPS enforcement uses `req.secure`. | **Implemented in the app.** Production must set the actual trusted proxy address/subnet and restrict direct origin access. |
+| Environment secrets | Development fallback credentials and secrets are present in the app for local use; production needs explicit configuration. | Production startup requires `ADMIN_PASSWORD` and `SESSION_SECRET`; real `.env` files are ignored by Git and excluded from the Docker build context. | **Implemented.** AWS Secrets Manager retrieval/injection and secret rotation are **not configured**. Supply secrets securely in the deployment environment. |
+| Password storage | Stored passwords should not be plaintext or use a fast general-purpose hash. | User passwords are hashed with Node.js `scrypt` and a per-user random salt. | **Implemented.** This describes password storage; it is not a claim that all session keys or cryptographic material have a separate key-management service. |
+| Request limiting | Authentication and selected API limits were applied inside Express and are local to the process. | In-memory Express limits remain in place for login, signup, and selected commission routes. | **Implemented, application-level only.** Not AWS WAF, not shared across replicas, and not DDoS mitigation. |
+| Audit and operational logs | Application diagnostics need a format that container log collectors can consume. | `logger.ts` emits structured JSON to stdout; selected audit events are also written to the SQLite `audit_logs` table. | **Implemented, not immutable.** CloudWatch forwarding/retention and tamper-resistant audit storage are **not configured**; SQLite records can be changed by someone with database access. |
+
+The “before” column describes identified deployment risks and limitations, not
+a claim that a third-party audit found exploitable vulnerabilities. The “after”
+column records changes present in this repository. AWS controls listed as
+pending below must not be represented as completed controls.
+
+## Security controls in this repository
+
+- **Container hardening:** multi-stage build, pinned Node major/base distribution,
+  dependencies installed from `package-lock.json`, runtime runs as non-root, and
+  local data/secrets are excluded from the build context.
+- **Transport and proxy handling:** production mode redirects non-HTTPS
+  requests; only configured trusted proxies are used to determine the original
+  protocol. The proxy/origin network must be configured consistently.
+- **Authentication:** production requires an administrator password and session
+  secret; user passwords use `scrypt` with random salts; sessions use
+  HTTP-only, same-site cookies and secure cookies in production.
+- **Application-level abuse controls:** Express applies in-memory rate limits
+  to selected endpoints and tracks login failures. These limits are process
+  local and are not a perimeter defense.
+- **Observability:** the application logger writes JSON to stdout for container
+  log collection, and selected events are persisted in the SQLite audit table.
+  Neither destination is immutable by default.
+
+## Production Architecture Plan & Security Hardening (AWS Migration Roadmap)
+
+This is a proposed production design, not AWS infrastructure already deployed
+by this repository. For a low-cost portfolio demo, run a single task with
+disposable local container storage and clearly communicate that commissions,
+accounts, and sessions may reset when the task is replaced. The app is not
+strictly stateless: SQLite and file sessions retain state for the lifetime of
+the task. Do not use disposable storage for real customer records.
+
+### 1. Data durability and session storage
+
+- **Demo:** treat task-local SQLite and file sessions as ephemeral. This avoids
+  provisioning a database, but task replacement can reset all app data and
+  logins. Describe it as a disposable single-task demo, not a durable or
+  strictly stateless service.
+- **Production:** do not rely on a shared EFS mount as a drop-in production
+  database for SQLite. EFS can persist files across task replacement, but it is
+  a network filesystem; SQLite locking and concurrent access/deployments make
+  this a poor fit for reliable database storage or multiple ECS tasks. The file
+  paths could remain unchanged for a tightly controlled single-task experiment,
+  but that is not the recommended production architecture and provides no
+  database-level high availability.
+- **Recommended migration:** move application records to a managed database
+  such as Amazon RDS for PostgreSQL and sessions to a shared store such as
+  Redis/ElastiCache. This requires database/session adapter changes and data
+  migration; this repository currently has neither adapter. Use EFS only for
+  appropriate shared file assets, not as a substitute for a production
+  relational database.
+
+### 2. HTTPS and network isolation
+
+- Run ECS Fargate tasks in private subnets with no public IP, and allow inbound
+  application traffic only from the Application Load Balancer security group.
+- Place an ALB in public subnets, terminate TLS using an ACM certificate, and
+  redirect HTTP to HTTPS at the ALB. Restrict origin access so clients cannot
+  bypass the ALB.
+- Configure `TRUST_PROXY=1` only when the ALB is the app's single trusted proxy
+  hop and the task security group prevents direct/untrusted access. The app
+  parses a numeric value as a hop count; alternatively, configure the exact
+  trusted proxy address/subnet. Never trust arbitrary forwarded headers or use
+  a hop count where untrusted network paths can reach the task.
+
+### 3. Secret management
+
+Use the ECS task definition's `secrets` integration with AWS Secrets Manager or
+Systems Manager Parameter Store to inject `ADMIN_PASSWORD` and `SESSION_SECRET`
+as environment variables at task startup. Grant the **task execution role**
+only the permissions needed to retrieve the named secrets (and decrypt the
+relevant KMS key if applicable). The application already reads environment
+variables and does not need to call the AWS API for this pattern. Define secret
+rotation and task-redeployment procedures; never bake secrets into the image,
+source, or task-definition plaintext.
+
+### 4. Abuse protection and public signup
+
+- Associate AWS WAF with the ALB and add rate-based rules scoped to
+  `/api/auth/login` (for example, a starting threshold around 100 requests per
+  source IP over a selected evaluation window). Tune using observed traffic and
+  false positives; WAF evaluation windows/aggregation and limits are not a
+  precise per-minute guarantee. Retain application limits as defense in depth.
+- WAF filters traffic before it reaches the task, but it is not a guarantee
+  against every DDoS attack. Use AWS Shield protections and an incident plan as
+  appropriate to the expected exposure.
+- Signup is currently public. For production, prefer disabling self-signup or
+  implementing invitations/approval. If business policy requires restricting
+  `/api/auth/signup` by source IP, use an explicit WAF allowlist for that path
+  and block other sources; account for dynamic user IPs and operational lockout.
+
+### 5. Centralized logs and audit integrity
+
+- The app logger writes structured JSON to stdout, which ECS can route to
+  CloudWatch Logs with the `awslogs` log driver. Configure retention, encryption,
+  least-privilege access, alarms, and monitoring.
+- **CloudWatch Logs is centralized logging, not automatically immutable
+  auditing.** Restrict deletion and retention changes, but do not describe IAM
+  permissions alone as making records completely tamper-proof. The current
+  `audit_logs` table is in SQLite and is not currently exported to stdout.
+- For stronger audit integrity, explicitly export application audit events to
+  a separately permissioned destination, such as an S3 bucket configured with
+  versioning and S3 Object Lock retention. Separate write and administration
+  roles, protect the retention configuration, and test the controls. JSON
+  formatting alone does not guarantee audit completeness or immutability.
+
+### 6. Dependency and image vulnerability management
+
+- Add CI checks for dependency review/audit, tests, and container image builds.
+- Push images to Amazon ECR with image scanning enabled (Amazon Inspector for
+  enhanced scanning where appropriate), and gate production deployment on a
+  defined severity policy and review of findings.
+- This Dockerfile uses a Debian Trixie-based Node image, not Alpine. Scan both
+  OS packages and application dependencies; keep the base image and lockfile
+  updated, and rebuild/redeploy when fixes are available. The repository does
+  not currently configure ECR, Inspector, or a deployment pipeline.
+
+### 7. Operations and recovery
+
+Configure least-privilege IAM and security groups, health-based deployment and
+rollback, database backups and restore tests, log/availability alarms, and
+documented incident response. Review dependency and image findings before
+launch; scanning detects issues but does not itself remediate them.
+
+This project is not certified or assessed against PCI DSS, SOC 2, GDPR, or
+other regulatory frameworks. Applicability and compliance require a defined
+deployment scope, documented controls, evidence, and qualified review; this
+README is not a compliance attestation.
+
+## Run locally with Docker Compose
+
+Requirements: Docker Engine/Desktop with the Compose plugin.
+
+1. Copy `.env.example` to `.env`.
+2. Replace the example administrator password and session secret with unique,
+   strong values. Do not commit `.env`.
+3. Start the application:
+
+   ```sh
+   docker compose up --build -d
+   ```
+
+4. Open `http://localhost:3000` (or the configured `APP_PORT`). Check
+   readiness at `http://localhost:3000/healthz`.
+5. Follow logs with `docker compose logs -f app`.
+
+Compose binds the published port to localhost. `NODE_ENV` is required by
+Compose; the example selects development mode for local HTTP use. Set
+`NODE_ENV=production` in production and configure `TRUST_PROXY` to the trusted
+proxy address/subnet, or a hop count only when every path to the service goes
+through the configured proxy. Do not trust arbitrary proxy addresses.
+
+The named `app-data` volume keeps the database and session files across local
+container recreation. `docker compose down` preserves this volume;
+`docker compose down -v` deletes it and its data. This local volume is not an
+AWS backup or a guarantee of persistence after infrastructure replacement.
+
+## Architecture and limitations
+
+- One Node.js/Express process serves the frontend and API.
+- SQLite stores commissions, users, and audit events; sessions use the
+  filesystem. Run one application replica with a shared persistent local volume
+  unless those stores are migrated.
+- Rate limits are in-memory and reset when the process restarts.
+- AWS WAF, CloudWatch configuration, Secrets Manager integration, PostgreSQL,
+  Redis, and AWS infrastructure-as-code are not currently included.
+
+## Build without Docker
+
+Use Node.js 20.17.0 or later:
+
+```sh
+npm ci
+npm run build
+npm start
+```
