@@ -13,6 +13,11 @@ permissions:
 jobs:
   build-and-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
       - name: Set up Node.js
