@@ -1,22 +1,86 @@
-# Security Audit, Hardening, and DevSecOps Remediation of a TypeScript Financial Ledger App
+# FlujoPro — AWS Architecture & Container Security Portfolio Project
 
-> Portfolio demonstration: a TypeScript/Express commission ledger hardened for containerized deployment. This project is not a payment processor, has not been independently penetration-tested, and does not claim regulatory compliance.
+> FlujoPro is a TypeScript/Express commission-tracking application used to demonstrate container hardening and practical AWS architecture decisions. The app currently runs as a local Docker demo; the AWS architecture in this README is a proposal, not a deployed environment.
 
-## 🌐 Cloud Native Readiness Status: Containerized Demo; AWS Production Controls Pending
+## Project at a glance
 
 [![Docker](https://img.shields.io/badge/Docker-containerized-2496ED?logo=docker&logoColor=white)](Dockerfile)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](package.json)
-[![AWS](https://img.shields.io/badge/AWS-deployment%20target%20(not%20provisioned)-232F3E?logo=amazonaws&logoColor=white)](#aws-production-hardening-roadmap)
+[![AWS](https://img.shields.io/badge/AWS-deployment%20target%20(not%20provisioned)-232F3E?logo=amazonaws&logoColor=white)](#proposed-aws-architecture-and-design-trade-offs)
 [![Architecture](https://img.shields.io/badge/Architecture-single--instance%20Node.js%20%2B%20SQLite-4B5563)](#architecture-and-limitations)
 
-The application serves a small commission-tracking interface and API from one
-Node.js process. SQLite stores commissions and users in `data/flujopro.db`;
-file-backed sessions are stored in `data/sessions/`. The focus of this
-portfolio project is practical application hardening and container readiness,
-not a claim that an AWS environment or a certified compliance program has
-already been delivered.
+FlujoPro provides a small commission-tracking interface and API. This portfolio
+project focuses on the architectural transition from a simple, low-cost
+single-instance application to a more durable AWS service.
 
-## Vulnerability Remediation & Cloud Hardening Report
+| Implemented in this repository | Proposed for a future AWS deployment |
+|---|---|
+| TypeScript/Express app, SQLite database, and file-backed sessions | Private ECS Fargate tasks behind an HTTPS Application Load Balancer |
+| Docker image and local Compose workflow with a persistent local volume | AWS WAF, managed PostgreSQL, shared sessions, and managed secrets |
+| Application-level security controls, structured logs, and CI checks | Centralized operations, durable audit retention, backups, and recovery |
+
+The current app is a demonstration, not a payment processor. It has not been
+independently penetration-tested and does not claim regulatory compliance.
+
+## Architecture at a glance
+
+Add two diagrams here. Keep the **implemented demo** separate from the **proposed
+AWS design** so readers can distinguish tested components from future work.
+
+- **Current demo:** `docs/architecture-current.png` — local Docker deployment.
+- **Proposed AWS design:** `docs/architecture-aws-proposed.png` — target
+  production direction; not yet deployed.
+
+See [Diagram guidance](#diagram-guidance) for the elements and visual conventions
+to include.
+
+## Diagram guidance
+
+### 1. Current local demo
+
+Show the real, implemented request and storage path:
+
+- A browser reaches the Docker-published app at `localhost:3000`.
+- One Docker container runs the Node.js/Express app, which serves the UI and API.
+- The app reads/writes SQLite data and file-backed sessions under `/app/data`.
+- A named Docker volume maps to `/app/data`, preserving data across local
+  container recreation. Label this as local persistence, not an AWS backup.
+- Mark `/healthz` as the container health check, and note that the published
+  port is bound to localhost by the Compose configuration.
+
+Use solid lines for implemented components. Show the container boundary and
+the mounted-volume relationship; keep the diagram focused on one request path
+and one data path.
+
+### 2. Proposed AWS design
+
+Show the target design as a separate diagram, with every component and
+connection labeled **proposed**:
+
+- **Ingress:** users → AWS WAF associated with an internet-facing ALB in public
+  subnets → HTTPS terminated with an ACM certificate.
+- **Application:** ALB → ECS Fargate tasks in private subnets. Show security
+  groups allowing app traffic only from the ALB, and indicate the task count
+  spans Availability Zones if that is part of the design.
+- **Durable state:** app tasks → Amazon RDS for PostgreSQL for application data
+  and a shared Redis-compatible service for sessions. Mark both as requiring
+  application changes and data migration from SQLite/file sessions.
+- **Secrets and images:** task execution role → Secrets Manager for runtime
+  secrets; CI/build pipeline → ECR → ECS for container images.
+- **Operations and audit:** container stdout → CloudWatch Logs. If the design
+  requires tamper-resistant audit retention, show an explicitly separate audit
+  export to an S3 bucket with Object Lock; do not imply CloudWatch alone is
+  immutable.
+- **Boundaries:** draw the VPC, public/private subnets, and relevant trust
+  boundaries. Label important flows (for example HTTPS to the ALB and app
+  traffic from the ALB to tasks); avoid cluttering the diagram with every
+  possible AWS service.
+
+Use dashed lines or a clear “proposed” style, and include a legend. Do not
+suggest the current app already has an AWS deployment, PostgreSQL/Redis
+adapters, audit export, or AWS infrastructure-as-code.
+
+## Implemented Hardening & Remaining Gaps
 
 | Area | Before / risk identified | After / current state | Status and remaining boundary |
 |---|---|---|---|
@@ -33,25 +97,7 @@ a claim that a third-party audit found exploitable vulnerabilities. The “after
 column records changes present in this repository. AWS controls listed as
 pending below must not be represented as completed controls.
 
-## Security controls in this repository
-
-- **Container hardening:** multi-stage build, pinned Node major/base distribution,
-  dependencies installed from `package-lock.json`, runtime runs as non-root, and
-  local data/secrets are excluded from the build context.
-- **Transport and proxy handling:** production mode redirects non-HTTPS
-  requests; only configured trusted proxies are used to determine the original
-  protocol. The proxy/origin network must be configured consistently.
-- **Authentication:** production requires an administrator password and session
-  secret; user passwords use `scrypt` with random salts; sessions use
-  HTTP-only, same-site cookies and secure cookies in production.
-- **Application-level abuse controls:** Express applies in-memory rate limits
-  to selected endpoints and tracks login failures. These limits are process
-  local and are not a perimeter defense.
-- **Observability:** the application logger writes JSON to stdout for container
-  log collection, and selected events are persisted in the SQLite audit table.
-  Neither destination is immutable by default.
-
-## Production Architecture Plan & Security Hardening (AWS Migration Roadmap)
+## Proposed AWS Architecture and Design Trade-offs
 
 This is a proposed production design, not AWS infrastructure already deployed
 by this repository. For a low-cost portfolio demo, run a single task with
