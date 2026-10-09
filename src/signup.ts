@@ -89,7 +89,7 @@ const handleSignup = async (event: Event) => {
         password: dom.password.value,
       }),
     });
-    window.location.href = "index.html";
+    window.location.href = "/index.html";
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudo crear la cuenta.";
     dom.errorMessage.textContent = message;
@@ -99,7 +99,7 @@ const handleSignup = async (event: Event) => {
 const initialize = () => {
   dom.form.addEventListener("submit", handleSignup);
   dom.backBtn.addEventListener("click", () => {
-    window.location.href = "index.html";
+    window.location.href = "/index.html";
   });
 };
 

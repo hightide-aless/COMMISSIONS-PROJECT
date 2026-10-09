@@ -403,7 +403,7 @@ const initialize = () => {
   });
   dom.loginForm.addEventListener("submit", handleLogin);
   dom.gotoSignupBtn.addEventListener("click", () => {
-    window.location.href = "signup.html";
+    window.location.href = "/signup.html";
   });
   dom.logoutBtn.addEventListener("click", handleLogout);
 
