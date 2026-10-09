@@ -19,6 +19,8 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Use project-pinned npm
+        run: npm install --global npm@11.6.2
       - name: Install dependencies (clean)
         run: npm ci --prefer-offline
       - name: Run lockfile source verification
