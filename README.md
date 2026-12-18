@@ -60,3 +60,14 @@ For full Well-Architected trade-offs (EFS vs. RDS, WAF tuning, public signup pol
 2. Start the app:
    ```sh
    docker compose up --build -d
+
+3. Open http://localhost:3000 (or APP_PORT) and check http://localhost:3000/healthz[cite: 1].
+4. Inspect logs with docker compose logs -f app. Note: docker compose down -v deletes the app-data volume[cite: 1].
+
+## Build Without Docker
+Requires Node.js 20.17.0+:
+
+  ```Bash
+    npm ci
+    npm run build
+    npm start
