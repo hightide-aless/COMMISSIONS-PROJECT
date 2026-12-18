@@ -1,3 +1,5 @@
+import { getPasswordRequirements, validatePassword } from "./validation.js";
+
 const dom = {
   username: document.getElementById("signup-username") as HTMLInputElement,
   password: document.getElementById("signup-password") as HTMLInputElement,
@@ -5,8 +7,13 @@ const dom = {
   usernameHelp: document.getElementById("signup-username-help") as HTMLElement,
   passwordHelp: document.getElementById("signup-password-help") as HTMLElement,
   confirmHelp: document.getElementById("signup-confirm-help") as HTMLElement,
+  passwordRequirementLength: document.getElementById("password-requirement-length") as HTMLLIElement,
+  passwordRequirementCommon: document.getElementById("password-requirement-common") as HTMLLIElement,
+  passwordRequirementRepeated: document.getElementById("password-requirement-repeated") as HTMLLIElement,
+  passwordRequirementSequence: document.getElementById("password-requirement-sequence") as HTMLLIElement,
   errorMessage: document.getElementById("signup-error") as HTMLElement,
   backBtn: document.getElementById("back-to-login") as HTMLButtonElement,
+  submitBtn: document.getElementById("signup-submit") as HTMLButtonElement,
   form: document.getElementById("signup-form") as HTMLFormElement,
 };
 
@@ -25,6 +32,15 @@ const clearFieldError = (input: HTMLInputElement, help: HTMLElement) => {
 const setFieldError = (input: HTMLInputElement, help: HTMLElement, message: string) => {
   input.classList.add("invalid");
   help.textContent = message;
+};
+
+const updatePasswordRequirements = () => {
+  const requirements = getPasswordRequirements(dom.password.value);
+  dom.passwordRequirementLength.classList.toggle("met", requirements.minLength);
+  dom.passwordRequirementCommon.classList.toggle("met", requirements.notCommon);
+  dom.passwordRequirementRepeated.classList.toggle("met", requirements.notRepeatedCharacter);
+  dom.passwordRequirementSequence.classList.toggle("met", requirements.noEasySequence);
+  dom.submitBtn.disabled = !Object.values(requirements).every(Boolean);
 };
 
 const fetchJson = async <T = unknown>(input: RequestInfo, init?: RequestInit): Promise<T> => {
@@ -61,8 +77,8 @@ const validateForm = (): boolean => {
     valid = false;
   }
 
-  if (password.length < 8) {
-    setFieldError(dom.password, dom.passwordHelp, "Contraseña mínima de 8 caracteres.");
+  if (!validatePassword(password)) {
+    setFieldError(dom.password, dom.passwordHelp, "Usa al menos 12 caracteres y evita contraseñas comunes o fáciles de adivinar.");
     valid = false;
   }
 
@@ -97,6 +113,8 @@ const handleSignup = async (event: Event) => {
 };
 
 const initialize = () => {
+  dom.password.addEventListener("input", updatePasswordRequirements);
+  updatePasswordRequirements();
   dom.form.addEventListener("submit", handleSignup);
   dom.backBtn.addEventListener("click", () => {
     window.location.href = "/index.html";

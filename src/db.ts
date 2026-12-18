@@ -107,44 +107,62 @@ export const initDatabase = (): Promise<void> =>
                     }
 
                     const continueWithCount = () => {
-                      db.get("SELECT COUNT(*) AS count FROM commissions", (countError, row: any) => {
-                        if (countError) return reject(countError);
+                      if (process.env.NODE_ENV === "production") {
+                        resolve();
+                        return;
+                      }
 
-                        if (row.count === 0) {
-                          const sample = [
-                            {
-                              clientName: "María López",
-                              description: "Landing page corporativa + email marketing.",
-                              price: 950,
-                              dueDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().slice(0, 10),
-                              status: "Pendiente" as CommissionStatus,
-                            },
-                            {
-                              clientName: "Agencia Nova",
-                              description: "Optimización SEO y auditoría técnica.",
-                              price: 650,
-                              dueDate: new Date(new Date().setDate(new Date().getDate() + 3)).toISOString().slice(0, 10),
-                              status: "En Proceso" as CommissionStatus,
-                            },
-                          ];
+                      const demoUserId = process.env.ADMIN_USER ?? "admin";
+                      const demoIdPrefix = `demo-${crypto.createHash("sha256").update(demoUserId).digest("hex").slice(0, 12)}`;
+                      const dueDateInDays = (days: number) => {
+                        const dueDate = new Date();
+                        dueDate.setDate(dueDate.getDate() + days);
+                        return dueDate.toISOString().slice(0, 10);
+                      };
+                      const sample = [
+                        {
+                          clientName: "Estudio Boreal",
+                          description: "Landing page y dirección visual para nueva marca.",
+                          price: 1450,
+                          dueDate: dueDateInDays(7),
+                          status: "Pendiente" as CommissionStatus,
+                        },
+                        {
+                          clientName: "Casa Oliva",
+                          description: "Tienda online y catálogo inicial de productos.",
+                          price: 2800,
+                          dueDate: dueDateInDays(3),
+                          status: "En Proceso" as CommissionStatus,
+                        },
+                        {
+                          clientName: "Café Lumbre",
+                          description: "Menú digital y fotografía de producto.",
+                          price: 680,
+                          dueDate: dueDateInDays(-4),
+                          status: "Entregado" as CommissionStatus,
+                        },
+                        {
+                          clientName: "Alba Wellness",
+                          description: "Campaña de lanzamiento y contenido para redes.",
+                          price: 920,
+                          dueDate: dueDateInDays(14),
+                          status: "Pendiente" as CommissionStatus,
+                        },
+                      ];
 
-                          const insert = db.prepare(
-                            `INSERT INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                          );
+                      const insert = db.prepare(
+                        `INSERT OR IGNORE INTO commissions (id, clientName, description, price, dueDate, status, createdAt, userId) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                      );
 
-                          sample.forEach((commission) => {
-                            const id = crypto.randomUUID();
-                            const createdAt = new Date().toISOString();
-                            insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, null);
-                          });
+                      sample.forEach((commission, index) => {
+                        const id = `${demoIdPrefix}-${index + 1}`;
+                        const createdAt = new Date().toISOString();
+                        insert.run(id, commission.clientName, commission.description, commission.price, commission.dueDate, commission.status, createdAt, demoUserId);
+                      });
 
-                          insert.finalize((finalizeError) => {
-                            if (finalizeError) return reject(finalizeError);
-                            resolve();
-                          });
-                        } else {
-                          resolve();
-                        }
+                      insert.finalize((finalizeError) => {
+                        if (finalizeError) return reject(finalizeError);
+                        resolve();
                       });
                     };
 
@@ -271,6 +289,14 @@ export const getUserByUsername = (username: string): Promise<UserRecord | null> 
       if (error) return reject(error);
       if (!row) return resolve(null);
       resolve(mapRowToUser(row));
+    });
+  });
+
+export const getUsernameById = (id: string): Promise<string | null> =>
+  new Promise((resolve, reject) => {
+    db.get(`SELECT username FROM users WHERE id = ?`, [id], (error, row: { username: string } | undefined) => {
+      if (error) return reject(error);
+      resolve(row ? String(row.username) : null);
     });
   });
 

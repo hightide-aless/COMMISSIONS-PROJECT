@@ -5,10 +5,15 @@ import crypto from "crypto";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { initDatabase, getCommissions, createCommission, updateCommission, deleteCommission, cycleCommissionStatus, createUser, getUserByUsername, createAuditLog } from "./db.js";
+import { initDatabase, getCommissions, createCommission, updateCommission, deleteCommission, cycleCommissionStatus, createUser, getUserByUsername, getUsernameById, createAuditLog } from "./db.js";
 import { validateCommissionInput, sanitizeServerText, validatePassword } from "./validation.js";
 import logger from "./logger.js";
 import type { CommissionStatus } from "./types.js";
+
+const envFilePath = path.resolve(process.cwd(), ".env");
+if (fs.existsSync(envFilePath)) {
+  process.loadEnvFile(envFilePath);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,6 +29,12 @@ const adminUser = process.env.ADMIN_USER ?? "admin";
 const adminPassword = process.env.ADMIN_PASSWORD ?? "Password123!";
 const sessionSecret = process.env.SESSION_SECRET ?? "flujopro-secret";
 const isProduction = process.env.NODE_ENV === "production";
+
+const setNoStoreHeaders = (res: Response): void => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+};
 
 if (isProduction && !process.env.ADMIN_PASSWORD) {
   throw new Error("ADMIN_PASSWORD must be configured in production");
@@ -50,9 +61,9 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 app.use((req: Request, res: Response, next: NextFunction) => {
   if (req.path.startsWith("/api/")) {
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("Expires", "0");
+    setNoStoreHeaders(res);
+  } else if (req.method === "GET" && (req.path === "/" || req.path.toLowerCase().endsWith(".html"))) {
+    setNoStoreHeaders(res);
   }
   next();
 });
@@ -103,11 +114,12 @@ const regenerateSession = (req: Request): Promise<void> =>
     });
   });
 
-const withSessionAuth = async (req: Request, userId: string): Promise<void> => {
+const withSessionAuth = async (req: Request, userId: string, username: string): Promise<void> => {
   await regenerateSession(req);
   if (req.session) {
     (req.session as any).authenticated = true;
     (req.session as any).userId = userId;
+    (req.session as any).username = username;
   }
 };
 
@@ -219,9 +231,9 @@ app.post("/api/auth/login", rateLimit(6, 60_000), requireBody, asyncHandler(asyn
   }
 
   if (normalizedUsername === adminUser && normalizedPassword === adminPassword) {
-    await withSessionAuth(req, normalizedUsername);
+    await withSessionAuth(req, normalizedUsername, normalizedUsername);
     createAuditLog(normalizedUsername, "login_success", { ip: req.ip }).catch(() => {});
-    return res.json({ authenticated: true });
+    return res.json({ authenticated: true, username: normalizedUsername });
   }
 
   try {
@@ -231,9 +243,9 @@ app.post("/api/auth/login", rateLimit(6, 60_000), requireBody, asyncHandler(asyn
       const hashBuffer = (await scryptAsync(normalizedPassword, user.salt, 64)) as Buffer;
       const storedHash = Buffer.from(user.passwordHash, "hex");
       if (hashBuffer.length === storedHash.length && crypto.timingSafeEqual(hashBuffer, storedHash)) {
-        await withSessionAuth(req, user.id);
+        await withSessionAuth(req, user.id, user.username);
         createAuditLog(user.id, "login_success", { ip: req.ip, username: normalizedUsername }).catch(() => {});
-        return res.json({ authenticated: true });
+        return res.json({ authenticated: true, username: user.username });
       }
     }
   } catch (error) {
@@ -247,6 +259,7 @@ app.post("/api/auth/login", rateLimit(6, 60_000), requireBody, asyncHandler(asyn
 }));
 
 app.post("/api/auth/logout", requireAuth, asyncHandler(async (req: Request, res: Response) => {
+  const userId = getSessionUserId(req);
   const destroySession = () =>
     new Promise<void>((resolve, reject) => {
       req.session?.destroy((error) => {
@@ -257,11 +270,17 @@ app.post("/api/auth/logout", requireAuth, asyncHandler(async (req: Request, res:
 
   try {
     await destroySession();
-    createAuditLog(getSessionUserId(req), "logout", { ip: req.ip }).catch(() => {});
+    res.clearCookie("connect.sid", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: isProduction,
+    });
+    createAuditLog(userId, "logout", { ip: req.ip }).catch(() => {});
     res.json({ authenticated: false });
   } catch (error) {
     logger.error("Failed to destroy session during logout", { ip: req.ip, message: error instanceof Error ? error.message : String(error) });
-    createAuditLog(getSessionUserId(req), "logout_failure", { ip: req.ip }).catch(() => {});
+    createAuditLog(userId, "logout_failure", { ip: req.ip }).catch(() => {});
     res.status(500).json({ error: "Failed to log out" });
   }
 }));
@@ -271,8 +290,11 @@ app.post("/api/auth/signup", rateLimit(3, 60_000), requireBody, asyncHandler(asy
   const normalizedUsername = sanitizeServerText(String(username ?? "")).trim();
   const normalizedPassword = String(password ?? "");
 
-  if (normalizedUsername.length < 3 || normalizedUsername.length > 50 || !validatePassword(normalizedPassword)) {
-    return res.status(400).json({ error: "Invalid username or password" });
+  if (normalizedUsername.length < 3 || normalizedUsername.length > 50) {
+    return res.status(400).json({ error: "El usuario debe tener entre 3 y 50 caracteres." });
+  }
+  if (!validatePassword(normalizedPassword)) {
+    return res.status(400).json({ error: "La contraseña debe tener al menos 12 caracteres y no ser común o fácil de adivinar." });
   }
 
   const existingUser = await getUserByUsername(normalizedUsername);
@@ -281,14 +303,27 @@ app.post("/api/auth/signup", rateLimit(3, 60_000), requireBody, asyncHandler(asy
   }
 
   const newUserId = await createUser(normalizedUsername, normalizedPassword);
-  await withSessionAuth(req, newUserId);
+  await withSessionAuth(req, newUserId, normalizedUsername);
   createAuditLog(newUserId, "user_signup", { ip: req.ip, username: normalizedUsername }).catch(() => {});
-  res.status(201).json({ authenticated: true });
+  res.status(201).json({ authenticated: true, username: normalizedUsername });
 }));
 
-app.get("/api/auth/status", (req: Request, res: Response) => {
-  res.json({ authenticated: Boolean(req.session && (req.session as any).authenticated) });
-});
+app.get("/api/auth/status", asyncHandler(async (req: Request, res: Response) => {
+  const session = req.session as any;
+  const authenticated = Boolean(session && session.authenticated);
+  let username = authenticated && typeof session.username === "string" ? session.username : null;
+
+  if (authenticated && !username) {
+    const userId = getSessionUserId(req);
+    if (userId === adminUser) {
+      username = adminUser;
+    } else if (userId) {
+      username = await getUsernameById(userId);
+    }
+  }
+
+  res.json({ authenticated, username });
+}));
 
 app.get("/api/commissions", requireAuth, asyncHandler(async (req: Request, res: Response) => {
   const userId = getSessionUserId(req);
@@ -367,13 +402,21 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use(express.static(rootDir, { dotfiles: "deny" }));
+app.use(express.static(rootDir, {
+  dotfiles: "deny",
+  setHeaders: (res, filePath) => {
+    if (filePath.toLowerCase().endsWith(".html")) {
+      setNoStoreHeaders(res);
+    }
+  },
+}));
 
 app.get("/api/*", (_req: Request, res: Response) => {
   res.status(404).json({ error: "API endpoint not found" });
 });
 
 app.get("*", (_req: Request, res: Response) => {
+  setNoStoreHeaders(res);
   res.sendFile(path.join(rootDir, "index.html"));
 });
 

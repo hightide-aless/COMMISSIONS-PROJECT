@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlujoPro TS - Crear cuenta</title>
+  <title>FlujoPro - Crear cuenta</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell signup-page">
     <main>
-      <section class="dashboard-card">
+      <section class="dashboard-card auth-card signup-card">
+        <p class="auth-brand">FlujoPro · Estudio</p>
         <h2>Crear cuenta</h2>
-        <p>Regístrate para acceder a FlujoPro TS y administrar tus comisiones.</p>
+        <p class="auth-description">Regístrate para administrar tus comisiones.</p>
 
         <form id="signup-form">
           <label>
@@ -21,18 +22,24 @@
           </label>
           <label>
             Contraseña
-            <input type="password" id="signup-password" autocomplete="new-password" required minlength="8" />
+            <input type="password" id="signup-password" autocomplete="new-password" required minlength="12" />
             <small class="field-help" id="signup-password-help" aria-live="polite"></small>
           </label>
           <label>
             Confirmar contraseña
-            <input type="password" id="signup-confirm" autocomplete="new-password" required minlength="8" />
+            <input type="password" id="signup-confirm" autocomplete="new-password" required minlength="12" />
             <small class="field-help" id="signup-confirm-help" aria-live="polite"></small>
           </label>
+          <ul class="password-requirements" aria-label="Requisitos de contraseña">
+            <li id="password-requirement-length">Al menos 12 caracteres</li>
+            <li id="password-requirement-common">No usar una contraseña común</li>
+            <li id="password-requirement-repeated">No usar solo el mismo carácter repetido 4 o más veces</li>
+            <li id="password-requirement-sequence">No incluir secuencias fáciles</li>
+          </ul>
           <p class="helper-text" id="signup-error"></p>
-          <div class="form-actions">
-            <button type="button" id="back-to-login" class="small-btn">Volver al login</button>
-            <button type="submit" class="primary-btn">Crear cuenta</button>
+          <div class="auth-form-actions">
+            <button type="submit" id="signup-submit" class="primary-btn" disabled>Crear cuenta</button>
+            <p class="auth-switch">¿Ya tienes cuenta? <button type="button" id="back-to-login" class="auth-link">Volver al login</button></p>
           </div>
         </form>
       </section>

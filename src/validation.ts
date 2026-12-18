@@ -43,26 +43,19 @@ const COMMON_WEAK_PASSWORDS = new Set([
   "password123!",
 ]);
 
-export const validatePassword = (password: string): boolean => {
+export const getPasswordRequirements = (password: string) => {
   const normalized = String(password ?? "").trim();
-  if (normalized.length < 12) {
-    return false;
-  }
-
-  if (COMMON_WEAK_PASSWORDS.has(normalized.toLowerCase())) {
-    return false;
-  }
-
-  if (/^(.)\1{3,}$/.test(normalized)) {
-    return false;
-  }
-
-  if (/1234|abcd|qwerty|password/i.test(normalized)) {
-    return false;
-  }
-
-  return true;
+  const hasPassword = normalized.length > 0;
+  return {
+    minLength: normalized.length >= 12,
+    notCommon: hasPassword && !COMMON_WEAK_PASSWORDS.has(normalized.toLowerCase()),
+    notRepeatedCharacter: hasPassword && !/^(.)\1{3,}$/.test(normalized),
+    noEasySequence: hasPassword && !/1234|abcd|qwerty|password/i.test(normalized),
+  };
 };
+
+export const validatePassword = (password: string): boolean =>
+  Object.values(getPasswordRequirements(password)).every(Boolean);
 
 export const sanitizeCommissionInput = (input: unknown): CommissionInput => {
   const payload = input as Record<string, unknown>;

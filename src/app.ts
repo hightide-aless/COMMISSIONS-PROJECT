@@ -3,13 +3,29 @@ import type { Commission, CommissionStatus } from "./types.js";
 const API_BASE = "/api";
 const AUTH_API = `${API_BASE}/auth`;
 const COMMISSIONS_API = `${API_BASE}/commissions`;
+type CommissionFilter = "all" | CommissionStatus;
+
+const COMMISSION_FILTERS: Record<string, CommissionFilter> = {
+  all: "all",
+  pending: "Pendiente",
+  progress: "En Proceso",
+  delivered: "Entregado",
+};
 
 const dom = {
    metricTotalIncome: document.getElementById("metric-total-income") as HTMLElement,
   metricActiveOrders: document.getElementById("metric-active-orders") as HTMLElement,
   metricNextDelivery: document.getElementById("metric-next-delivery") as HTMLElement,
   commissionTableBody: document.getElementById("commission-table-body") as HTMLTableSectionElement,
+   commissionFilters: document.getElementById("commission-filters") as HTMLElement,
+   commissionEmptyRow: document.getElementById("commission-empty-row") as HTMLTableRowElement,
+   commissionEmptyMessage: document.getElementById("commission-empty-message") as HTMLElement,
+   commissionEmptyAction: document.getElementById("commission-empty-action") as HTMLButtonElement,
   newCommissionBtn: document.getElementById("new-commission-btn") as HTMLButtonElement,
+  userMenu: document.getElementById("user-menu") as HTMLElement,
+  userMenuTrigger: document.getElementById("user-menu-trigger") as HTMLButtonElement,
+  userMenuPopup: document.getElementById("user-menu-popup") as HTMLElement,
+  loggedInUsername: document.getElementById("logged-in-username") as HTMLElement,
   logoutBtn: document.getElementById("logout-btn") as HTMLButtonElement,
   appShell: document.getElementById("app-shell") as HTMLElement,
   loginModal: document.getElementById("login-modal") as HTMLElement,
@@ -40,6 +56,7 @@ const dom = {
 const state = {
   commissions: [] as Commission[],
   editingId: "",
+  commissionFilter: "all" as CommissionFilter,
 };
 
 const sanitizeText = (value: string): string => {
@@ -81,7 +98,8 @@ const getSummary = (commissions: Commission[]) => {
   };
 };
 
-const formatCurrency = (value: number) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD" }).format(value);
+const formatCurrency = (value: number) =>
+  `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} US$`;
 
 const createStatusPill = (status: CommissionStatus) => {
   const span = document.createElement("span");
@@ -97,10 +115,34 @@ const renderDashboard = () => {
   dom.metricNextDelivery.textContent = summary.nextDelivery;
 };
 
-const renderTable = () => {
-  dom.commissionTableBody.innerHTML = "";
+const renderCommissionFilters = () => {
+  dom.commissionFilters.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach((button) => {
+    const active = COMMISSION_FILTERS[button.dataset.filter ?? ""] === state.commissionFilter;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+};
 
-  state.commissions.forEach((commission) => {
+const renderTable = () => {
+  dom.commissionTableBody.querySelectorAll("tr:not(#commission-empty-row)").forEach((row) => row.remove());
+
+  const commissions = state.commissions.filter(
+    (commission) => state.commissionFilter === "all" || commission.status === state.commissionFilter,
+  );
+
+  if (commissions.length === 0) {
+    const noCommissions = state.commissions.length === 0;
+    dom.commissionEmptyMessage.textContent = noCommissions
+      ? "No hay comisiones registradas todavía — crea tu primer pedido para empezar."
+      : "No hay comisiones en este estado.";
+    dom.commissionEmptyAction.textContent = noCommissions ? "+ Crear primer pedido" : "Ver todas";
+    dom.commissionEmptyRow.hidden = false;
+    return;
+  }
+
+  dom.commissionEmptyRow.hidden = true;
+
+  commissions.forEach((commission) => {
     const row = document.createElement("tr");
 
     const clientCell = document.createElement("td");
@@ -111,9 +153,11 @@ const renderTable = () => {
 
     const priceCell = document.createElement("td");
     priceCell.textContent = formatCurrency(commission.price);
+    priceCell.className = "commission-price";
 
     const dueDateCell = document.createElement("td");
     dueDateCell.textContent = commission.dueDate;
+    dueDateCell.className = "commission-date";
 
     const statusCell = document.createElement("td");
     statusCell.appendChild(createStatusPill(commission.status));
@@ -121,7 +165,7 @@ const renderTable = () => {
     const actionsCell = document.createElement("td");
     const changeBtn = document.createElement("button");
     changeBtn.className = "small-btn";
-    changeBtn.textContent = commission.status === "Entregado" ? "Reabrir" : "Siguiente estado";
+    changeBtn.textContent = commission.status === "Entregado" ? "Reabrir" : "Avanzar";
     changeBtn.addEventListener("click", () => updateCommissionStatus(commission.id));
 
     const editBtn = document.createElement("button");
@@ -134,9 +178,10 @@ const renderTable = () => {
     deleteBtn.textContent = "Eliminar";
     deleteBtn.addEventListener("click", () => deleteCommission(commission.id));
 
+    actionsCell.className = "commission-actions";
     actionsCell.append(changeBtn, editBtn, deleteBtn);
     row.append(clientCell, descriptionCell, priceCell, dueDateCell, statusCell, actionsCell);
-    dom.commissionTableBody.appendChild(row);
+    dom.commissionTableBody.insertBefore(row, dom.commissionEmptyRow);
   });
 };
 
@@ -259,11 +304,18 @@ const fillForm = (commission: Commission) => {
   dom.dueDate.value = commission.dueDate;
 };
 
-const renderAuth = (authenticated: boolean) => {
+const setUserMenuOpen = (open: boolean) => {
+  dom.userMenuPopup.classList.toggle("hidden", !open);
+  dom.userMenuTrigger.setAttribute("aria-expanded", String(open));
+};
+
+const renderAuth = (authenticated: boolean, username = "") => {
   dom.loginModal.classList.toggle("hidden", authenticated);
   dom.appShell.classList.toggle("hidden", !authenticated);
-  dom.logoutBtn.classList.toggle("hidden", !authenticated);
+  dom.userMenu.classList.toggle("hidden", !authenticated);
+  dom.loggedInUsername.textContent = username || "Usuario";
   dom.newCommissionBtn.disabled = !authenticated;
+  setUserMenuOpen(false);
 };
 
 const loadCommissionsFromServer = async () => {
@@ -272,11 +324,11 @@ const loadCommissionsFromServer = async () => {
 };
 
 const checkAuthStatus = async () => {
-  const response = await fetchJson<{ authenticated: boolean }>(`${AUTH_API}/status`, {
+  const response = await fetchJson<{ authenticated: boolean; username: string | null }>(`${AUTH_API}/status`, {
     method: "GET",
   });
 
-  renderAuth(response.authenticated);
+  renderAuth(response.authenticated, response.username ?? "");
   if (response.authenticated) {
     await loadCommissionsFromServer();
   }
@@ -286,7 +338,7 @@ const handleLogin = async (event: Event) => {
   event.preventDefault();
 
   try {
-    await fetchJson<{ authenticated: boolean }>(`${AUTH_API}/login`, {
+    const response = await fetchJson<{ authenticated: boolean; username: string }>(`${AUTH_API}/login`, {
       method: "POST",
       body: JSON.stringify({
         username: dom.loginUsername.value.trim(),
@@ -296,7 +348,7 @@ const handleLogin = async (event: Event) => {
 
     dom.loginError.textContent = "";
     dom.loginForm.reset();
-    renderAuth(true);
+    renderAuth(response.authenticated, response.username);
     await loadCommissionsFromServer();
   } catch (error) {
     dom.loginError.textContent = String(error instanceof Error ? error.message : "Error de autenticación");
@@ -306,8 +358,9 @@ const handleLogin = async (event: Event) => {
 const handleLogout = async () => {
   try {
     await fetchJson(`${AUTH_API}/logout`, { method: "POST" });
-  } catch {
-    // ignore logout failure and reset client state
+  } catch (error) {
+    alert(`No se pudo cerrar sesión. ${error instanceof Error ? error.message : "Inténtalo de nuevo."}`);
+    return;
   }
 
   renderAuth(false);
@@ -384,6 +437,42 @@ const initialize = () => {
   let overlayPointerDown = false;
 
   dom.newCommissionBtn.addEventListener("click", () => openModal(false));
+  dom.commissionFilters.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>("[data-filter]");
+    if (!button) return;
+
+    const filter = COMMISSION_FILTERS[button.dataset.filter ?? ""];
+    if (!filter) return;
+
+    state.commissionFilter = filter;
+    renderCommissionFilters();
+    renderTable();
+  });
+  dom.commissionEmptyAction.addEventListener("click", () => {
+    if (state.commissions.length === 0) {
+      openModal(false);
+      return;
+    }
+
+    state.commissionFilter = "all";
+    renderCommissionFilters();
+    renderTable();
+  });
+  dom.userMenuTrigger.addEventListener("click", () => {
+    setUserMenuOpen(dom.userMenuTrigger.getAttribute("aria-expanded") !== "true");
+  });
+  document.addEventListener("click", (event) => {
+    if (!dom.userMenu.contains(event.target as Node)) {
+      setUserMenuOpen(false);
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && dom.userMenuTrigger.getAttribute("aria-expanded") === "true") {
+      setUserMenuOpen(false);
+      dom.userMenuTrigger.focus();
+    }
+  });
   dom.cancelBtn.addEventListener("click", () => closeModal());
   dom.form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -413,8 +502,23 @@ const initialize = () => {
   dom.price.addEventListener("input", () => clearFieldError(dom.price, dom.priceHelp));
   dom.dueDate.addEventListener("input", () => clearFieldError(dom.dueDate, dom.dueDateHelp));
 
+  renderCommissionFilters();
   checkAuthStatus().catch(() => {
     renderAuth(false);
+  });
+
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+
+    state.commissions = [];
+    state.commissionFilter = "all";
+    renderCommissionFilters();
+    renderState();
+    renderAuth(false);
+    checkAuthStatus().catch(() => {
+      renderAuth(false);
+      dom.loginError.textContent = "No se pudo verificar la sesión. Inicia sesión nuevamente.";
+    });
   });
 };
 

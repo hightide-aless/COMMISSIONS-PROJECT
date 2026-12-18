@@ -3,24 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlujoPro TS</title>
+  <title>FlujoPro</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell hidden" id="app-shell">
     <header class="topbar">
       <div>
-        <h1>FlujoPro TS</h1>
-        <p>Centraliza el ciclo de vida de las comisiones digitales con TypeScript.</p>
+        <h1>FlujoPro</h1>
+        <p>Tu espacio de trabajo</p>
       </div>
       <div class="topbar-actions">
-        <button id="new-commission-btn" class="primary-btn">Nueva Comisión</button>
-        <button id="logout-btn" class="small-btn hidden">Cerrar sesión</button>
+        <button id="new-commission-btn" class="primary-btn"><span aria-hidden="true">+</span> Nueva Comisión</button>
+        <div id="user-menu" class="user-menu hidden">
+          <button
+            id="user-menu-trigger"
+            class="user-menu-trigger"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="user-menu-popup"
+          >
+            <span id="logged-in-username"></span>
+            <span class="user-menu-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <div id="user-menu-popup" class="user-menu-popup hidden" role="menu">
+            <button id="logout-btn" class="user-menu-logout" type="button" role="menuitem">Cerrar sesión</button>
+          </div>
+        </div>
       </div>
     </header>
 
     <main>
-      <section class="dashboard-card">
+      <section class="dashboard-overview">
         <h2>Panel de Control</h2>
         <div class="dashboard-grid">
           <article class="metric-card">
@@ -38,13 +53,20 @@
         </div>
       </section>
 
-      <section class="section-panel">
+      <section class="commission-section">
         <div class="section-header">
           <div>
             <h2>Gestión de Comisiones</h2>
             <p>Administra pedidos, cambia estados y mantén el historial actualizado.</p>
           </div>
         </div>
+
+        <nav class="commission-filters" id="commission-filters" aria-label="Filtrar comisiones" role="group">
+          <button type="button" class="filter-tab active" data-filter="all" aria-pressed="true">Todas</button>
+          <button type="button" class="filter-tab" data-filter="pending" aria-pressed="false">Pendiente</button>
+          <button type="button" class="filter-tab" data-filter="progress" aria-pressed="false">En Proceso</button>
+          <button type="button" class="filter-tab" data-filter="delivered" aria-pressed="false">Entregado</button>
+        </nav>
 
         <div class="table-wrapper">
           <table>
@@ -58,7 +80,16 @@
                 <th>Acciones</th>
               </tr>
             </thead>
-            <tbody id="commission-table-body"></tbody>
+            <tbody id="commission-table-body">
+              <tr id="commission-empty-row" hidden>
+                <td colspan="6" class="empty-state-cell">
+                  <div class="empty-state">
+                    <p id="commission-empty-message"></p>
+                    <button id="commission-empty-action" class="ghost-btn" type="button"></button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </section>
@@ -66,7 +97,8 @@
   </div>
 
   <div class="modal login-modal" id="login-modal">
-    <div class="modal-content">
+    <div class="modal-content auth-card">
+      <p class="auth-brand">FlujoPro · Estudio</p>
       <h2>Iniciar sesión</h2>
       <form id="login-form">
         <label>
@@ -78,9 +110,9 @@
           <input type="password" id="login-password" autocomplete="current-password" required />
         </label>
         <p class="helper-text" id="login-error"></p>
-        <div class="form-actions">
-          <button type="button" id="goto-signup-btn" class="small-btn">Crear cuenta</button>
+        <div class="auth-form-actions">
           <button type="submit" class="primary-btn">Entrar</button>
+          <p class="auth-switch">¿No tienes cuenta? <button type="button" id="goto-signup-btn" class="auth-link">Crear cuenta</button></p>
         </div>
       </form>
     </div>
