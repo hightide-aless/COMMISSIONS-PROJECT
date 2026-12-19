@@ -24,7 +24,7 @@ This repository is a portfolio demonstration—not a payment processor, penetrat
 ## Architecture Diagrams
 
 - **Current local demo:** `docs/architecture-current.png` (solid lines: Compose, `/healthz`, named volume `app-data`)[cite: 1]
-- **Proposed AWS design:** `docs/architecture-aws-proposed.png` (dashed/labeled proposed: WAF, ALB, Fargate, RDS, Redis, Secrets Manager, S3 audit export)[cite: 1]
+- **Proposed AWS design:** `docs/architecture-aws-proposed.svg` (dashed/labeled proposed: WAF, ALB, Fargate, RDS, Redis, Secrets Manager, S3 audit export)[cite: 1]
 
 ## Security Hardening & Current Boundaries
 
