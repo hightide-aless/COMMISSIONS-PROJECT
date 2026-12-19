@@ -19,12 +19,12 @@
 | Secrets & images | Env vars (`ADMIN_PASSWORD`, `SESSION_SECRET`); `.env` ignored | Secrets Manager injection + ECR image scanning |
 | Logs & audit trail | Structured JSON stdout + SQLite `audit_logs` table | CloudWatch Logs + outbox pipeline to S3 Object Lock |
 
-This repository is a portfolio demonstration—not a payment processor, penetration-tested system, or compliance attestation (PCI DSS, SOC 2, GDPR)[cite: 1].
+This repository is a portfolio demonstration—not a payment processor, penetration-tested system, or compliance attestation (PCI DSS, SOC 2, GDPR).
 
 ## Architecture Diagrams
 
-- **Current local demo:** `docs/architecture-current.png` (solid lines: Compose, `/healthz`, named volume `app-data`)[cite: 1]
-- **Proposed AWS design:** `docs/architecture-aws-proposed.svg` (dashed/labeled proposed: WAF, ALB, Fargate, RDS, Redis, Secrets Manager, S3 audit export)[cite: 1]
+- **Current local demo:** `docs/architecture-current.png` (solid lines: Compose, `/healthz`, named volume `app-data`)
+- **Proposed AWS design:** `docs/architecture-aws-proposed.svg` (dashed/labeled proposed: WAF, ALB, Fargate, RDS, Redis, Secrets Manager, S3 audit export)
 
 ## Security Hardening & Current Boundaries
 
@@ -36,7 +36,7 @@ This repository is a portfolio demonstration—not a payment processor, penetrat
 | Secrets | Startup checks for `ADMIN_PASSWORD` and `SESSION_SECRET` | Secrets Manager injection and rotation are not wired |
 | Passwords | Node.js `scrypt` with per-user random salt | Covers password storage only; no external KMS key flow |
 | Rate limiting | In-memory Express limits on auth and selected routes | Process-local; does not replace WAF or DDoS protection |
-| Audit logging | JSON stdout (`logger.ts`) + SQLite `audit_logs` | Not yet forwarded to CloudWatch or immutable S3 storage[cite: 1] |
+| Audit logging | JSON stdout (`logger.ts`) + SQLite `audit_logs` | Not yet forwarded to CloudWatch or immutable S3 storage |
 
 ## GreenOps & Efficiency Notes
 
@@ -46,23 +46,21 @@ This repository is a portfolio demonstration—not a payment processor, penetrat
 
 ## Proposed AWS Architecture (Summary)
 
-- **Schema & migrations:** Use versioned migrations (e.g., `node-pg-migrate`) as a pre-deploy step rather than mutating schemas on every Fargate boot[cite: 1].
-- **Session resilience:** Replace file sessions with a shared Redis adapter (`connect-redis`) using bounded timeouts; fail readiness (`/readyz`) rather than falling back to in-memory sessions[cite: 1].
-- **Health checks:** Keep lightweight `/healthz` for liveness and add `/readyz` (DB + Redis checks) for ALB target groups[cite: 1].
-- **Secret rotation:** Support overlap secret arrays during rotation and trigger task redeployment when Secrets Manager values change[cite: 1].
-- **Immutable audit path:** Separate operational logs (stdout -> CloudWatch) from business audit events (PostgreSQL transactional outbox -> delivery stream -> S3 Object Lock)[cite: 1].
-
-For full Well-Architected trade-offs (EFS vs. RDS, WAF tuning, public signup policy), see [docs/aws-architecture-proposal.md](docs/aws-architecture-proposal.md).
+- **Schema & migrations:** Use versioned migrations (e.g., `node-pg-migrate`) as a pre-deploy step rather than mutating schemas on every Fargate boot.
+- **Session resilience:** Replace file sessions with a shared Redis adapter (`connect-redis`) using bounded timeouts; fail readiness (`/readyz`) rather than falling back to in-memory sessions.
+- **Health checks:** Keep lightweight `/healthz` for liveness and add `/readyz` (DB + Redis checks) for ALB target groups.
+- **Secret rotation:** Support overlap secret arrays during rotation and trigger task redeployment when Secrets Manager values change.
+- **Immutable audit path:** Separate operational logs (stdout -> CloudWatch) from business audit events (PostgreSQL transactional outbox -> delivery stream -> S3 Object Lock).
 
 ## Run Locally with Docker Compose
 
-1. Copy `.env.example` to `.env` and set strong `ADMIN_PASSWORD` and `SESSION_SECRET` values[cite: 1].
+1. Copy `.env.example` to `.env` and set strong `ADMIN_PASSWORD` and `SESSION_SECRET` values.
 2. Start the app:
    ```sh
    docker compose up --build -d
 
-3. Open http://localhost:3000 (or APP_PORT) and check http://localhost:3000/healthz[cite: 1].
-4. Inspect logs with docker compose logs -f app. Note: docker compose down -v deletes the app-data volume[cite: 1].
+3. Open http://localhost:3000 (or APP_PORT) and check http://localhost:3000/healthz.
+4. Inspect logs with docker compose logs -f app. Note: docker compose down -v deletes the app-data volume.
 
 ## Build Without Docker
 Requires Node.js 20.17.0+:
