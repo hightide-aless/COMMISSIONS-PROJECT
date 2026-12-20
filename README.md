@@ -69,3 +69,7 @@ Requires Node.js 20.17.0+:
     npm ci
     npm run build
     npm start
+  ```
+
+## License
+This project is licensed under the [MIT License](LICENSE).
